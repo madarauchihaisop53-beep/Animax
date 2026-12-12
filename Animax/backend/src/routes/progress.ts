@@ -5,25 +5,6 @@ import { authMiddleware } from '../middleware/auth';
 const router = Router();
 const prisma = new PrismaClient();
 
-interface UserProgressRow {
-  id: string;
-  userId: string;
-  animeId: string;
-  episodeId: string;
-  episodeNumber: number;
-  playbackPosition: number;
-  lastWatchedAt: Date;
-  isCompleted: boolean;
-  audioLanguage: string | null;
-}
-
-interface WatchHistoryRow {
-  id: string;
-  userId: string;
-  animeId: string;
-  watchedAt: Date;
-}
-
 // Apply auth middleware
 router.use(authMiddleware);
 
@@ -47,11 +28,12 @@ router.get('/anime/:animeId', async (req: Request, res: Response) => {
     });
 
     // Get the highest watched episode
-    const latestProgress = progress.length > 0
-      ? progress.reduce((latest: UserProgressRow & { episode: unknown }, current: UserProgressRow & { episode: unknown }) =>
-          current.episodeNumber > latest.episodeNumber ? current : latest
-        )
-      : null;
+    const latestProgress =
+      progress.length > 0
+        ? progress.reduce((latest, current) =>
+            current.episodeNumber > latest.episodeNumber ? current : latest,
+          )
+        : null;
 
     res.json({
       ok: true,
@@ -59,7 +41,7 @@ router.get('/anime/:animeId', async (req: Request, res: Response) => {
         episodes: progress,
         latestEpisode: latestProgress?.episodeNumber || 0,
         latestProgress: latestProgress?.playbackPosition || 0,
-        isCompleted: progress.some((p: UserProgressRow) => p.isCompleted),
+        isCompleted: progress.some((p) => p.isCompleted),
       },
     });
   } catch (error) {
@@ -75,6 +57,17 @@ router.patch('/update', async (req: Request, res: Response) => {
 
     if (!animeId || !episodeId || !episodeNumber) {
       res.status(400).json({ error: 'Missing required fields' });
+      return;
+    }
+    if (
+      playbackPosition !== undefined &&
+      (typeof playbackPosition !== 'number' || !Number.isFinite(playbackPosition) || playbackPosition < 0)
+    ) {
+      res.status(400).json({ error: 'playbackPosition must be a non-negative number' });
+      return;
+    }
+    if (audioLanguage !== undefined && audioLanguage !== 'sub' && audioLanguage !== 'dub') {
+      res.status(400).json({ error: "audioLanguage must be 'sub' or 'dub'" });
       return;
     }
 
@@ -126,6 +119,18 @@ router.post('/complete', async (req: Request, res: Response) => {
       return;
     }
 
+    // Derive anime/episode numbering from the episode row itself so the
+    // progress entry can never be created with empty or wrong foreign keys.
+    const episode = await prisma.episode.findUnique({ where: { id: episodeId } });
+    if (!episode) {
+      res.status(404).json({ error: 'Episode not found' });
+      return;
+    }
+    if (animeId && animeId !== episode.animeId) {
+      res.status(400).json({ error: 'Episode does not belong to the given anime' });
+      return;
+    }
+
     // Mark as completed
     await prisma.userProgress.upsert({
       where: {
@@ -140,9 +145,9 @@ router.post('/complete', async (req: Request, res: Response) => {
       },
       create: {
         userId: req.userId!,
-        animeId: animeId || '',
+        animeId: episode.animeId,
         episodeId,
-        episodeNumber: 0,
+        episodeNumber: episode.number,
         isCompleted: true,
       },
     });
@@ -154,52 +159,39 @@ router.post('/complete', async (req: Request, res: Response) => {
   }
 });
 
-// Get continue watching list
+// Get continue watching list — resume point per anime = the MOST RECENTLY
+// watched episode and its position (not the global max across episodes).
 router.get('/continue-watching', async (req: Request, res: Response) => {
   try {
-    // Get latest progress for each anime (resume point)
-    const continueWatching = await prisma.userProgress.groupBy({
-      by: ['animeId'],
+    const rows = await prisma.userProgress.findMany({
       where: {
         userId: req.userId!,
       },
-      _max: {
-        episodeNumber: true,
-        playbackPosition: true,
-        lastWatchedAt: true,
-      },
-    });
-
-    // Fetch anime details for each entry
-    const animeIds = continueWatching.map((c: { animeId: string }) => c.animeId);
-
-    if (animeIds.length === 0) {
-      res.json({ ok: true, data: [] });
-      return;
-    }
-
-    const animeDetails = await prisma.anime.findMany({
-      where: {
-        id: { in: animeIds },
-      },
       include: {
-        genres: true,
-        posterUrl: true,
+        episode: { select: { number: true, title: true } },
+        anime: { include: { genres: true } },
       },
+      orderBy: { lastWatchedAt: 'desc' },
     });
 
-    const animeMap = new Map(animeDetails.map((a: { id: string }) => [a.id, a]));
-
-    const data = continueWatching
-      .map((c: { animeId: string; _max: { episodeNumber: number; playbackPosition: number; lastWatchedAt: Date } }) => ({
-        animeId: c.animeId,
-        episodeNumber: c._max.episodeNumber,
-        playbackPosition: c._max.playbackPosition,
-        lastWatchedAt: c._max.lastWatchedAt,
-        anime: animeMap.get(c.animeId),
-      }))
-      .filter((c: { anime: unknown }) => c.anime) // Filter out entries without anime
-      .sort((a: { lastWatchedAt: Date }, b: { lastWatchedAt: Date }) => new Date(b.lastWatchedAt).getTime() - new Date(a.lastWatchedAt).getTime());
+    const seen = new Set<string>();
+    const data = [];
+    for (const row of rows) {
+      if (seen.has(row.animeId)) continue;
+      seen.add(row.animeId);
+      if (!row.anime) continue; // skip rows whose anime was removed
+      data.push({
+        animeId: row.animeId,
+        episodeId: row.episodeId,
+        episodeNumber: row.episodeNumber,
+        episodeTitle: row.episode?.title ?? null,
+        playbackPosition: row.playbackPosition,
+        isCompleted: row.isCompleted,
+        audioLanguage: row.audioLanguage,
+        lastWatchedAt: row.lastWatchedAt,
+        anime: row.anime,
+      });
+    }
 
     res.json({ ok: true, data });
   } catch (error) {
@@ -219,7 +211,6 @@ router.get('/history', async (req: Request, res: Response) => {
         anime: {
           include: {
             genres: true,
-            posterUrl: true,
           },
         },
       },
@@ -230,7 +221,7 @@ router.get('/history', async (req: Request, res: Response) => {
 
     res.json({
       ok: true,
-      data: history.map((entry: WatchHistoryRow & { anime: unknown }) => ({
+      data: history.map((entry) => ({
         id: entry.id,
         watchedAt: entry.watchedAt,
         anime: entry.anime,

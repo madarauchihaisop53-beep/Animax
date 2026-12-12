@@ -26,7 +26,6 @@ router.get('/', async (req: Request, res: Response) => {
         anime: {
           include: {
             genres: true,
-            posterUrl: true,
           },
         },
       },
