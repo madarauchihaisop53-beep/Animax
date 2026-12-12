@@ -53,9 +53,20 @@ export function AnimeCard({ anime, isInWatchlist = false, onToggleWatchlist }: A
           loading="lazy"
         />
 
+        {/* Gradient overlay for depth */}
+        <div className="absolute inset-0 bg-gradient-to-t from-midnight/80 via-transparent to-transparent pointer-events-none" />
+
+        {/* Status badge for airing shows */}
+        {prop.status === 'Currently Airing' && (
+          <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2 py-1 rounded-md bg-accent/90 text-white text-xs font-medium">
+            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+            Airing
+          </div>
+        )}
+
         {/* Overlay */}
         <div className="anime-card-overlay">
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2">
             <button
               onClick={(e) => {
                 e.preventDefault();
@@ -64,6 +75,9 @@ export function AnimeCard({ anime, isInWatchlist = false, onToggleWatchlist }: A
               }}
               className={`btn btn-sm ${isInWatchlist ? 'btn-secondary' : 'btn-primary'}`}
             >
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill={isInWatchlist ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+                <path d="M12 4v16m8-8H4" />
+              </svg>
               {isInWatchlist ? 'In List' : 'Add'}
             </button>
             <button
@@ -74,23 +88,39 @@ export function AnimeCard({ anime, isInWatchlist = false, onToggleWatchlist }: A
               }}
               className="btn btn-primary"
             >
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+                <path d="M8 5v14l11-7z" />
+              </svg>
               Watch
             </button>
           </div>
         </div>
 
-        {/* Badges */}
-        <div className="anime-card-badge">
-          {prop.score && `${prop.score}`}
-        </div>
+        {/* Score badge */}
+        {prop.score && (
+          <div className="anime-card-badge">
+            <span className="text-xs">Score:</span> {prop.score}
+          </div>
+        )}
+
+        {/* Type badge */}
         <div className="anime-card-type">
           {isMovie ? 'Movie' : typeLabel}
         </div>
+
+        {/* Episode count badge */}
+        {episodeCount > 0 && (
+          <div className="absolute bottom-3 right-3 px-2 py-1 rounded-md bg-midnight/80 backdrop-blur-sm text-text-secondary text-xs">
+            {episodeCount} eps
+          </div>
+        )}
       </div>
 
       {/* Info */}
       <div className="anime-card-info">
-        <h3 className="anime-card-title">{prop.title}</h3>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="anime-card-title">{prop.title}</h3>
+        </div>
         <div className="anime-card-meta">
           {prop.season && (
             <span className="capitalize">{prop.season}</span>
@@ -110,7 +140,7 @@ export function AnimeCard({ anime, isInWatchlist = false, onToggleWatchlist }: A
 
 export function AnimeCardGrid({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 ${className}`}>
+    <div className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 lg:gap-5 ${className}`}>
       {children}
     </div>
   );
