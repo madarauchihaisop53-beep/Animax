@@ -1,4 +1,12 @@
-const API_BASE = '/api';
+/**
+ * API Service for Animax
+ * 
+ * Uses Vercel service binding (BACKEND_URL) in production,
+ * falls back to /api for local development with Vite proxy.
+ */
+
+// In production with Vercel services, BACKEND_URL is injected via binding
+const API_BASE = process.env.BACKEND_URL || '/api';
 
 class ApiService {
   private token: string | null = null;
@@ -24,7 +32,12 @@ class ApiService {
       headers['Authorization'] = `Bearer ${this.token}`;
     }
 
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    // Build full URL when using service binding, relative path otherwise
+    const url = API_BASE.startsWith('http') 
+      ? `${API_BASE}${endpoint}` 
+      : `${API_BASE}${endpoint}`;
+
+    const response = await fetch(url, {
       ...options,
       headers,
     });
