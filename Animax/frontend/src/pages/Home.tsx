@@ -23,13 +23,21 @@ export function Home() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        // Fetch recent anime (used for multiple sections)
-        const recentRes = await api.getRecentAnime(1, 20);
-        const data = (recentRes.data || []) as AnimeBrief[];
+        // Fetch data from multiple endpoints
+        const [recentRes, trendingRes, popularRes] = await Promise.all([
+          api.getRecentAnime(1, 20),
+          api.getTrending(10),
+          api.getPopular(1, 10),
+        ]);
 
-        setTrending(data.slice(0, 10));
-        setPopular(data.slice(10, 20));
-        setRecent(data.slice(0, 12));
+        // Use cached data as fallback
+        const recentData = (recentRes.data || []) as AnimeBrief[];
+        const trendingData = (trendingRes.data || recentData.slice(0, 10)) as AnimeBrief[];
+        const popularData = (popularRes.data || recentData.slice(10, 20)) as AnimeBrief[];
+
+        setTrending(trendingData);
+        setPopular(popularData);
+        setRecent(recentData.slice(0, 12));
       } catch (error) {
         console.error('Failed to load homepage data:', error);
       } finally {
