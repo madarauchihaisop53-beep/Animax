@@ -76,6 +76,14 @@ export function Header() {
             >
               Search
             </Link>
+            {user && (
+              <Link
+                to="/profile"
+                className="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors rounded-lg hover:bg-glass-bg-hover"
+              >
+                Profile
+              </Link>
+            )}
           </nav>
 
           {/* Actions */}
