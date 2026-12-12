@@ -18,29 +18,11 @@
   "services": {
     "backend": {
       "root": "backend",
-      "framework": "express",
-      "buildCommand": "npm install && npm run build",
-      "installCommand": "npm install",
-      "env": {
-        "NODE_ENV": "production"
-      }
+      "framework": "express"
     },
     "frontend": {
       "root": "frontend",
-      "framework": "vite",
-      "buildCommand": "npm install && npm run build",
-      "installCommand": "npm install",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "backend",
-          "format": "url",
-          "env": "BACKEND_URL"
-        }
-      ],
-      "env": {
-        "NODE_ENV": "production"
-      }
+      "framework": "vite"
     }
   }
 }
