@@ -11,40 +11,47 @@ export function Header() {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 glass">
+    <header className="fixed top-0 left-0 right-0 z-50 glass-strong">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2 group">
-            <svg
-              viewBox="0 0 32 32"
-              className="w-8 h-8"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <rect
-                x="2"
-                y="2"
-                width="28"
-                height="28"
-                rx="6"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="text-accent transition-transform group-hover:scale-105"
-              />
-              <text
-                x="16"
-                y="20"
-                textAnchor="middle"
-                fill="currentColor"
-                fontSize="14"
-                fontWeight="700"
-                className="text-silver"
+          <Link to="/" className="flex items-center gap-3 group">
+            <div className="relative">
+              <svg
+                viewBox="0 0 32 32"
+                className="w-9 h-9"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
               >
-                A
-              </text>
-            </svg>
-            <span className="font-display text-xl font-bold text-balance">
+                <defs>
+                  <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="currentColor" stopOpacity="0.8" />
+                    <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="1" />
+                  </linearGradient>
+                </defs>
+                <rect
+                  x="2"
+                  y="2"
+                  width="28"
+                  height="28"
+                  rx="6"
+                  fill="url(#logoGrad)"
+                  className="group-hover:scale-105 transition-transform"
+                />
+                <text
+                  x="16"
+                  y="21"
+                  textAnchor="middle"
+                  fill="white"
+                  fontSize="13"
+                  fontWeight="700"
+                  fontFamily="system-ui"
+                >
+                  A
+                </text>
+              </svg>
+            </div>
+            <span className="font-display text-xl font-bold text-balance tracking-tight">
               <span className="text-text-primary">Animax</span>
             </span>
           </Link>
@@ -69,31 +76,32 @@ export function Header() {
             >
               Search
             </Link>
+            {user && (
+              <Link
+                to="/profile"
+                className="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors rounded-lg hover:bg-glass-bg-hover"
+              >
+                Profile
+              </Link>
+            )}
           </nav>
 
           {/* Actions */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {user ? (
               <>
                 <Link
                   to="/profile"
                   className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors rounded-lg hover:bg-glass-bg-hover"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                  >
-                    <circle cx="12" cy="8" r="4" />
-                    <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-                  </svg>
-                  <span className="hidden sm:block">{user.name || user.email}</span>
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-ocean to-navy flex items-center justify-center text-text-secondary font-medium">
+                    {user.name?.charAt(0) || user.email.charAt(0).toUpperCase()}
+                  </div>
+                  <span className="hidden sm:block">{user.name || user.email.split('@')[0]}</span>
                 </Link>
                 <button
                   onClick={handleLogout}
-                  className="btn btn-ghost text-sm"
+                  className="btn btn-ghost text-sm px-3 py-2"
                 >
                   Logout
                 </button>
@@ -102,13 +110,13 @@ export function Header() {
               <>
                 <Link
                   to="/login"
-                  className="btn btn-ghost text-sm"
+                  className="btn btn-ghost text-sm px-4 py-2 hidden sm:inline-flex"
                 >
                   Login
                 </Link>
                 <Link
                   to="/register"
-                  className="btn btn-primary text-sm"
+                  className="btn btn-primary text-sm px-4 py-2"
                 >
                   Register
                 </Link>

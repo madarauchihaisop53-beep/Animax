@@ -44,7 +44,24 @@ class ApiService {
       ok: boolean;
       data: unknown[];
       pagination: unknown;
+      cached?: boolean;
     }>(`/anime/recent?page=${page}&per_page=${perPage}`);
+  }
+
+  async getTrending(perPage = 10) {
+    return this.request<{
+      ok: boolean;
+      data: unknown[];
+      cached?: boolean;
+    }>(`/anime/trending?per_page=${perPage}`);
+  }
+
+  async getPopular(page = 1, perPage = 20) {
+    return this.request<{
+      ok: boolean;
+      data: unknown[];
+      pagination: unknown;
+    }>(`/anime/popular?page=${page}&per_page=${perPage}`);
   }
 
   async getAnimeBySlug(slug: string) {

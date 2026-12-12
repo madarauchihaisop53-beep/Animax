@@ -2,11 +2,17 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import type { AuthState, User } from '../types';
 import api from '../services/api';
 
+interface UpdateProfileResult {
+  ok: boolean;
+  data?: unknown;
+  error?: string;
+}
+
 interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name?: string) => Promise<void>;
   logout: () => void;
-  updateProfile: (name?: string, avatarUrl?: string) => Promise<void>;
+  updateProfile: (name?: string, avatarUrl?: string) => Promise<UpdateProfileResult>;
   addToWatchlist: (animeId: string) => Promise<void>;
   removeFromWatchlist: (animeId: string) => Promise<void>;
   checkWatchlist: (animeId: string) => Promise<boolean>;
@@ -85,6 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setState({ user: updatedUser, token, isLoading: false });
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ user: updatedUser, token }));
     }
+    return response;
   }, [state]);
 
   const addToWatchlist = useCallback(async (animeId: string) => {

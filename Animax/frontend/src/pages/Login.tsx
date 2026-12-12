@@ -120,6 +120,12 @@ export function Login() {
             </button>
           </form>
 
+          <p className="mt-4 text-center text-sm text-text-secondary">
+            Forgot your password?{' '}
+            <Link to="/forgot-password" className="text-accent hover:underline">
+              Reset it
+            </Link>
+          </p>
           <p className="mt-6 text-center text-sm text-text-secondary">
             Don&apos;t have an account?{' '}
             <Link to="/register" className="text-accent hover:underline">
