@@ -39,8 +39,11 @@ class ApiService {
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: 'Request failed' }));
-      throw new Error(error.error || `HTTP ${response.status}`);
+      const error = await response.json().catch(() => null);
+      const message =
+        (error && typeof error.error === 'string' && error.error) ||
+        `Request failed (HTTP ${response.status})`;
+      throw new Error(message);
     }
 
     const data = await response.json();
@@ -143,6 +146,16 @@ class ApiService {
     }>('/auth/profile', {
       method: 'PUT',
       body: JSON.stringify({ name, avatarUrl }),
+    });
+  }
+
+  async changePassword(currentPassword: string, newPassword: string) {
+    return this.request<{
+      ok: boolean;
+      message?: string;
+    }>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
     });
   }
 
