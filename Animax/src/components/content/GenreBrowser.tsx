@@ -67,8 +67,8 @@ export function GenreBrowser() {
             onClick={() => pick(g.id)}
             className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
               genre === g.id
-                ? "bg-accent text-accent-ink"
-                : "glass text-zinc-200 hover:bg-white/14"
+                ? "bg-accent text-white"
+                : "glass text-white/90 hover:bg-white/14"
             }`}
           >
             {g.name}
@@ -78,18 +78,18 @@ export function GenreBrowser() {
 
       <div className="mt-8">
         {loading && (
-          <div className="flex items-center justify-center gap-3 py-16 text-zinc-400">
+          <div className="flex items-center justify-center gap-3 py-16 text-muted">
             <Spinner label="Loading genre" /> Loading…
           </div>
         )}
-        {error && <p className="py-10 text-center text-sm text-red-300">{error}</p>}
+        {error && <p className="py-10 text-center text-sm text-danger">{error}</p>}
         {!loading && searched && items.length === 0 && !error && (
-          <div className="glass rounded-2xl p-10 text-center text-zinc-300">
+          <div className="glass rounded-2xl p-10 text-center text-muted">
             Nothing found in this genre yet.
           </div>
         )}
         {!searched && !loading && (
-          <div className="glass rounded-2xl p-10 text-center text-zinc-400">
+          <div className="glass rounded-2xl p-10 text-center text-muted">
             Pick a genre above to explore.
           </div>
         )}

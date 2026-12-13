@@ -58,7 +58,7 @@ export default async function MovieDetailsPage({ params }: Props) {
             {poster ? (
               <Image src={poster} alt={movie.title} fill priority sizes="288px" className="object-cover" />
             ) : (
-              <div className="flex h-full items-center justify-center text-5xl text-zinc-600">🎞️</div>
+              <div className="flex h-full items-center justify-center text-5xl text-faint">🎞️</div>
             )}
           </div>
 
@@ -67,11 +67,11 @@ export default async function MovieDetailsPage({ params }: Props) {
             {movie.original_title && movie.original_title !== movie.title && (
               <p className="mt-2 text-lg italic text-accent">{movie.original_title}</p>
             )}
-            {movie.tagline && <p className="mt-2 text-sm text-zinc-300">{movie.tagline}</p>}
+            {movie.tagline && <p className="mt-2 text-sm text-muted">{movie.tagline}</p>}
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-200">
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-white/90">
               {score > 0 && (
-                <span className="glass rounded-full px-3 py-1 text-amber-300">★ {formatRating(score)}</span>
+                <span className="glass rounded-full px-3 py-1 text-star">★ {formatRating(score)}</span>
               )}
               {movie.release_date && <span className="glass rounded-full px-3 py-1">{yearOf(movie)}</span>}
               <span className="glass rounded-full px-3 py-1 uppercase">Movie</span>
@@ -84,7 +84,7 @@ export default async function MovieDetailsPage({ params }: Props) {
             </div>
 
             {movie.overview && (
-              <p className="mt-5 max-w-3xl text-base leading-relaxed text-zinc-200 sm:text-lg">{movie.overview}</p>
+              <p className="mt-5 max-w-3xl text-base leading-relaxed text-white/90 sm:text-lg">{movie.overview}</p>
             )}
 
             <div className="mt-7">
@@ -106,7 +106,7 @@ export default async function MovieDetailsPage({ params }: Props) {
             </div>
 
             {movie.release_date && (
-              <p className="mt-4 text-xs text-zinc-500">Released {movie.release_date}</p>
+              <p className="mt-4 text-xs text-muted">Released {movie.release_date}</p>
             )}
           </div>
         </div>

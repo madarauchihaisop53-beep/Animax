@@ -40,7 +40,7 @@ export function MobileTabBar() {
               className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-full px-1 py-1.5 transition-colors ${
                 active
                   ? "bg-white/14 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.16)]"
-                  : "text-zinc-400 hover:text-white"
+                  : "text-muted hover:text-white"
               }`}
             >
               {item.icon && <NavIcon icon={item.icon} />}

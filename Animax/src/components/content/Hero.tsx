@@ -1,101 +1,112 @@
 import Image from "next/image";
-import { LinkButton } from "@/components/ui/Button";
-import { WatchlistButton } from "./WatchlistButton";
+import Link from "next/link";
 import { imageUrl } from "@/lib/images";
-import { titleOf, yearOf, mediaTypeOf, hrefOf } from "@/lib/map";
-import { genreNames } from "@/lib/genres";
-import { formatRating } from "@/lib/format";
-import type { WatchlistItem } from "@/lib/storage";
 import type { TmdbListResult } from "@/lib/tmdb";
+import { PlayButtons } from "./PlayButtons";
 
-/**
- * Cinematic hero banner (server component). Play / Info / My List are real
- * links and a working localStorage toggle.
- */
-export function Hero({
-  item,
-  genres = [],
-}: {
-  item: TmdbListResult;
-  genres?: string[];
-}) {
-  const backdrop = imageUrl(item.backdrop_path, "w1280") ?? imageUrl(item.poster_path, "w780");
+const HERO_TAGLINES = [
+  "New episodes weekly",
+  "All seasons, one place",
+  "Sub & dub",
+  "Cinematic experience",
+];
+
+function mediaTypeOf(item: TmdbListResult) {
+  return (item.media_type as "tv" | "movie") ?? (item.first_air_date ? "tv" : "movie");
+}
+
+function titleOf(item: TmdbListResult) {
+  return item.title || item.name || "Untitled";
+}
+
+function yearOf(item: TmdbListResult) {
+  return (item.release_date || item.first_air_date || "").slice(0, 4);
+}
+
+function overviewOf(item: TmdbListResult) {
+  return item.overview || "Synopsis coming soon.";
+}
+
+export function Hero({ item, genres = [] }: { item: TmdbListResult; genres?: string[] }) {
+  const mediaType = mediaTypeOf(item);
   const title = titleOf(item);
-  const mt = mediaTypeOf(item) ?? "tv";
-  const detailsHref = hrefOf(item);
-  const watchHref = mt === "movie" ? `/watch/movie/${item.id}` : `/watch/tv/${item.id}/1/1`;
-
-  const watchlistItem: WatchlistItem = {
-    id: item.id,
-    mediaType: mt,
-    title,
-    posterPath: item.poster_path ?? null,
-    backdropPath: item.backdrop_path ?? null,
-    voteAverage: item.vote_average ?? 0,
-    year: yearOf(item),
-    genres,
-  };
-
-  const chips: string[] = [];
-  const y = yearOf(item);
-  if (y) chips.push(y);
-  chips.push(mt === "movie" ? "Movie" : "TV");
-  const extraGenres = genres.slice(0, 3);
+  const isMovie = mediaType === "movie";
+  const tagline = HERO_TAGLINES[Math.abs((item.id ?? 0) + (item.vote_count ?? 0)) % HERO_TAGLINES.length];
 
   return (
-    <section className="relative h-[68vh] min-h-[430px] w-full overflow-hidden sm:h-[78vh] lg:h-[86vh]">
-      {backdrop ? (
+    <section
+      data-tv-focus
+      className="relative isolate overflow-hidden"
+      style={{ minHeight: "clamp(560px, 82vh, 860px)" }}
+    >
+      {/* ambient light */}
+      <div className="aurora">
+        <div className="aurora-blob drift-a aurora-violet" style={{ width: 560, height: 560, top: "-18%", left: "38%", opacity: 0.32 }} />
+        <div className="aurora-blob drift-b aurora-pink" style={{ width: 480, height: 480, top: "30%", left: "58%", opacity: 0.22 }} />
+        <div className="aurora-blob drift-c aurora-cyan" style={{ width: 380, height: 380, top: "8%", left: "22%", opacity: 0.12 }} />
+      </div>
+
+      {/* backdrop */}
+      <div className="absolute inset-0 -z-10">
         <Image
-          src={backdrop}
+          src={imageUrl(item.backdrop_path, "original") || "/placeholder-backdrop.svg"}
           alt=""
           fill
           priority
           sizes="100vw"
-          className="object-cover object-top"
+          className="object-cover object-top opacity-60"
         />
-      ) : (
-        <div className="absolute inset-0 bg-panel" />
-      )}
-      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/10" />
-      <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/70 to-transparent" />
+        <div className="absolute inset-0 bg-[radial-gradient(120%_120%_at_15%_50%,rgba(0,0,0,0.92)_18%,rgba(0,0,0,0.55)_52%,transparent_78%)]" />
+        <div className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-black via-black/85 to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/85 to-transparent" />
+      </div>
 
-      <div className="relative mx-auto flex h-full w-full max-w-[1800px] flex-col justify-end px-4 pb-14 sm:px-6 lg:px-10 lg:pb-20">
-        <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-zinc-200">
-          <span className="glass rounded-full px-3 py-1 uppercase tracking-wide text-accent">
-            <span aria-hidden>●</span> Featured
-          </span>
-          {(item.vote_average ?? 0) > 0 && (
-            <span className="glass rounded-full px-3 py-1 text-amber-300">
-              ★ {formatRating(item.vote_average)}
+      <div className="mx-auto flex w-full max-w-[1800px] flex-col justify-end px-4 pb-16 pt-28 sm:px-6 lg:px-10 lg:pb-20 lg:pt-32" style={{ minHeight: "clamp(560px, 82vh, 860px)" }}>
+        <div className="max-w-[880px]">
+          <div className="fade-up flex flex-wrap items-center gap-2.5">
+            <span className="badge-star badge">
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2.5l2.9 6.2 6.6.9-4.8 4.7 1.2 6.7L12 17.6l-5.9 3.4 1.2-6.7L2.5 9.6l6.6-.9z" />
+              </svg>
+              {item.vote_average ? item.vote_average.toFixed(1) : "New"}
             </span>
-          )}
-          {chips.map((c) => (
-            <span key={c} className="glass rounded-full px-3 py-1">{c}</span>
-          ))}
-          {extraGenres.map((g) => (
-            <span key={g} className="glass rounded-full px-3 py-1">{g}</span>
-          ))}
-        </div>
+            {yearOf(item) && <span className="badge">{yearOf(item)}</span>}
+            <span className="badge">{isMovie ? "ANIME MOVIE" : "TV SERIES"}</span>
+            <span className="badge border-line bg-gradient-to-r from-accent/25 to-accent-2/20 text-white">{tagline}</span>
+          </div>
 
-        <h1 className="cine-shadow mt-4 max-w-4xl text-display text-5xl leading-[0.95] text-white sm:text-7xl lg:text-8xl">
-          {title}
-        </h1>
-        {item.overview && (
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-zinc-200 sm:text-lg line-clamp-3">
-            {item.overview}
+          <h1
+            className="display-title text-shadow-hero fade-up mt-5 max-w-[950px] text-white"
+            style={{ fontSize: "clamp(3.2rem, 8.5vw, 7.2rem)", animationDelay: "0.08s" }}
+          >
+            {title}
+          </h1>
+
+          <p
+            className="fade-up mt-5 max-w-[620px] text-base leading-relaxed text-white/75 sm:text-lg line-clamp-3"
+            style={{ animationDelay: "0.16s" }}
+          >
+            {overviewOf(item)}
           </p>
-        )}
 
-        <div className="mt-7 flex flex-wrap items-center gap-3">
-          <LinkButton href={watchHref} variant="primary" size="lg">
-            <span aria-hidden>▶</span> Play
-          </LinkButton>
-          <LinkButton href={detailsHref} variant="secondary" size="lg">
-            <span aria-hidden>ⓘ</span> More Info
-          </LinkButton>
-          <WatchlistButton item={watchlistItem} />
+          <div className="fade-up mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: "0.24s" }}>
+            <PlayButtons mediaType={mediaType} id={item.id} title={title} posterPath={item.poster_path ?? null} voteAverage={item.vote_average ?? null} />
+            <Link
+              href={isMovie ? `/movie/${item.id}` : `/series/${item.id}`}
+              className="btn-glass app-button px-6 py-3.5 text-sm font-semibold"
+            >
+              <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8h.01M11 12h1v5h1" />
+              </svg>
+              More info
+            </Link>
+          </div>
         </div>
       </div>
+
+      {/* bottom fade seal */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black to-transparent" />
     </section>
   );
 }

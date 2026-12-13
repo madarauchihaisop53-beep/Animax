@@ -89,15 +89,15 @@ export function MegaPlayPlayer({
 
       {!loaded && !failed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black">
-          <span className="h-12 w-12 animate-spin rounded-full border-[3px] border-white/15 border-t-accent" />
-          <p className="text-zinc-300">Loading player…</p>
+          <span className="h-12 w-12 animate-spin rounded-full border-[3px] border-line border-t-accent" />
+          <p className="text-muted">Loading player…</p>
         </div>
       )}
 
       {failed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/90 p-6 text-center">
           <p className="text-lg font-semibold text-white">Playback error</p>
-          <p className="max-w-md text-sm text-zinc-400">
+          <p className="max-w-md text-sm text-muted">
             The player reported a problem loading this stream. Try the other language
             version, another episode, or reload the page.
           </p>

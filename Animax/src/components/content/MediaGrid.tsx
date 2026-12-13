@@ -6,7 +6,7 @@ import { PosterCard, PosterCardItem } from "./PosterCard";
 export function MediaGrid({ items, emptyMessage }: { items: PosterCardItem[]; emptyMessage?: string }) {
   if (items.length === 0) {
     return (
-      <p className="py-16 text-center text-zinc-400">{emptyMessage ?? "No titles found."}</p>
+      <p className="py-16 text-center text-muted">{emptyMessage ?? "No titles found."}</p>
     );
   }
   return (

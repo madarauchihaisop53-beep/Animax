@@ -152,17 +152,17 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
             <h2 className="text-display text-2xl text-white sm:text-3xl">
               Suspicious destination
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+            <p className="mt-3 text-sm leading-relaxed text-muted">
               Privacy Shield flagged this link as potentially unsafe
               {dialog.verdict.reasons.length > 0 && (
                 <>
                   {" "}
-                  (<span className="text-amber-300">{dialog.verdict.reasons.join(", ")}</span>)
+                  (<span className="text-star">{dialog.verdict.reasons.join(", ")}</span>)
                 </>
               )}
               . Only continue if you trust it.
             </p>
-            <p className="mt-3 break-all rounded-lg bg-black/40 p-3 text-xs text-zinc-400">
+            <p className="mt-3 break-all rounded-lg bg-black/40 p-3 text-xs text-muted">
               {dialog.url}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
@@ -170,7 +170,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
                 data-tv-focus
                 autoFocus
                 onClick={() => setDialog(null)}
-                className="rounded-xl bg-white px-5 py-2.5 font-bold text-black hover:bg-zinc-200"
+                className="rounded-xl bg-white px-5 py-2.5 font-bold text-black hover:bg-white/85"
               >
                 Stay on Animax
               </button>
@@ -181,7 +181,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
                   setDialog(null);
                   proceed();
                 }}
-                className="rounded-xl border border-red-400/40 bg-red-500/15 px-5 py-2.5 font-semibold text-red-200 hover:bg-red-500/25"
+                className="rounded-xl border border-danger/40 bg-danger/15 px-5 py-2.5 font-semibold text-danger hover:bg-danger/25"
               >
                 Continue anyway
               </button>

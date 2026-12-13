@@ -31,7 +31,7 @@ export function WatchlistButton({
       className={`inline-flex items-center justify-center gap-2 border font-semibold transition-colors ${
         inList
           ? "border-white/25 bg-white/20 text-white hover:bg-white/30"
-          : "border-white/15 bg-white/10 text-white hover:bg-white/20"
+          : "border-line bg-white/10 text-white hover:bg-white/20"
       } ${sizeCls} ${className}`}
     >
       <span aria-hidden className="text-lg leading-none">

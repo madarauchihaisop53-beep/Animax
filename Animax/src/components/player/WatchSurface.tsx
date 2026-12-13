@@ -79,8 +79,8 @@ export function WatchShellHost() {
     return (
       <div className="flex min-h-[55vh] items-center justify-center bg-ink">
         <div className="flex flex-col items-center gap-4">
-          <span className="h-12 w-12 animate-spin rounded-full border-[3px] border-white/15 border-t-accent" />
-          <p className="text-zinc-300">Loading player…</p>
+          <span className="h-12 w-12 animate-spin rounded-full border-[3px] border-line border-t-accent" />
+          <p className="text-muted">Loading player…</p>
         </div>
       </div>
     );

@@ -10,7 +10,7 @@ import { watchHref } from "./ProgressViews";
 export function LibraryHint() {
   return (
     <div className="mx-auto mt-6 w-full max-w-[1800px] px-4 sm:px-6 lg:px-10">
-      <p className="glass rounded-2xl px-5 py-4 text-sm text-zinc-300">
+      <p className="glass rounded-2xl px-5 py-4 text-sm text-muted">
         <strong className="text-white">Tip for TV remote:</strong> use <strong className="text-white">← ↑ → ↓</strong> to
         move, <strong className="text-white">OK</strong> to select, <strong className="text-white">Back</strong> to
         return. Your <Link href="/watchlist" className="text-accent underline">My List</Link> and progress live on
@@ -61,7 +61,7 @@ export function ContinueWatchingRow() {
               </div>
               <div className="p-3">
                 <p className="truncate text-sm font-semibold text-white">{e.title}</p>
-                <p className="truncate text-xs text-zinc-400">
+                <p className="truncate text-xs text-muted">
                   {e.mediaType === "tv" && e.episode != null ? `S${e.season ?? 1} E${e.episode}` : "Movie"} · {Math.round(e.percent)}%
                 </p>
               </div>
@@ -93,8 +93,8 @@ export function WatchlistRow() {
                 mediaType: w.mediaType,
                 title: w.title,
                 posterPath: w.posterPath,
-                voteAverage: w.voteAverage,
-                year: w.year,
+                voteAverage: w.voteAverage ?? 0,
+                year: w.year ?? "",
                 href: w.mediaType === "movie" ? `/movie/${w.id}` : `/series/${w.id}`,
               }}
             />

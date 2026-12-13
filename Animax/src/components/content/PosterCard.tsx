@@ -1,78 +1,59 @@
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
 import { imageUrl } from "@/lib/images";
-import { formatRating, formatYear } from "@/lib/format";
+import type { CardItem } from "@/lib/map";
 
-export interface PosterCardItem {
-  id: number;
-  mediaType: "tv" | "movie";
-  title: string;
-  posterPath: string | null;
-  voteAverage: number;
-  year?: string;
-  subtitle?: string;
-  type?: string;
-  progressPercent?: number;
-  href?: string;
-}
+export type PosterCardItem = CardItem;
 
-export function PosterCard({ item }: { item: PosterCardItem }) {
-  const href = item.href ?? `/series/${item.id}`;
-  const poster = imageUrl(item.posterPath, "w342");
-
+export function PosterCard({
+  item,
+  aspect = "2/3",
+  priority = false,
+}: {
+  item: CardItem;
+  aspect?: string;
+  priority?: boolean;
+}) {
+  const isMovie = item.mediaType === "movie";
   return (
     <Link
-      href={href}
+      href={item.href}
+      className="glow-border group block min-w-0 rounded-2xl"
+      aria-label={`Open ${item.title}`}
       data-tv-focus
-      className="poster-card group block rounded-2xl focus-visible:outline-none"
     >
-      <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-panel shadow-[0_10px_28px_rgba(0,0,0,0.45)] ring-1 ring-white/8 transition-all duration-300 group-hover:ring-white/25">
-        {poster ? (
-          <Image
-            src={poster}
-            alt={item.title}
-            fill
-            sizes="(max-width: 640px) 42vw, (max-width: 1024px) 28vw, 200px"
-            loading="lazy"
-            className="object-cover transition-transform duration-500 group-hover:scale-[1.06]"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-4xl text-zinc-600">
-            🎞️
+      <div className="poster-frame" style={{ aspectRatio: aspect }}>
+        <Image
+          src={imageUrl(item.posterPath, "w500") || "/placeholder-poster.svg"}
+          alt={item.title}
+          fill
+          sizes="(max-width: 640px) 42vw, (max-width: 1024px) 27vw, 17vw"
+          className="object-cover"
+          priority={priority}
+        />
+        {item.voteAverage ? (
+          <div className="rating-pill">
+            ★ {item.voteAverage.toFixed(1)}
           </div>
-        )}
-
-        {/* type badge (Movie / TV / OVA …) */}
-        {item.type && item.type !== "TV" && (
-          <span className="absolute top-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-zinc-200 ring-1 ring-white/10 backdrop-blur-sm">
-            {item.type}
-          </span>
-        )}
-
-        {/* rating pill */}
-        {item.voteAverage > 0 && (
-          <span className="absolute top-2 right-2 rounded-full bg-black/70 px-2 py-0.5 text-xs font-bold text-amber-300 ring-1 ring-white/10 backdrop-blur-sm">
-            ★ {formatRating(item.voteAverage)}
-          </span>
-        )}
-
-        {/* bottom gradient + title */}
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/92 via-black/45 to-transparent p-3 pt-10">
-          <p className="line-clamp-2 text-sm leading-tight font-semibold text-white">{item.title}</p>
-          <p className="mt-0.5 text-xs text-zinc-300">
-            {item.subtitle ?? formatYear(item.year)}
-          </p>
+        ) : null}
+        <div className="poster-play">
+          <div className="poster-play-glyph">
+            <svg className="ml-0.5 h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5.5v13l11-6.5z" />
+            </svg>
+          </div>
         </div>
-
-        {/* progress bar (continue watching) */}
-        {typeof item.progressPercent === "number" && item.progressPercent > 0 && (
-          <div className="absolute inset-x-0 bottom-0 h-1.5 bg-white/20">
-            <div
-              className="progress-bar h-full rounded-r-full"
-              style={{ width: `${Math.min(100, item.progressPercent)}%` }}
-            />
-          </div>
-        )}
+      </div>
+      <div className="px-0.5 pt-3">
+        <p className="truncate text-[13.5px] font-semibold leading-tight text-white/90 transition-colors group-hover:text-white">
+          {item.title}
+        </p>
+        <p className="mt-1 flex items-center gap-1.5 truncate text-[11.5px] font-medium uppercase tracking-wider text-faint">
+          <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wider ${isMovie ? "bg-accent-2/15 text-accent-2" : "bg-accent/15 text-accent"}`}>
+            {isMovie ? "MOVIE" : "TV"}
+          </span>
+          {item.year || "—"}
+        </p>
       </div>
     </Link>
   );

@@ -1,72 +1,96 @@
 import Link from "next/link";
+import { ReactNode } from "react";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "gradient" | "glass" | "ghost" | "danger";
+type Size = "sm" | "md" | "lg";
 
 const styles: Record<Variant, string> = {
-  primary:
-    "bg-accent text-accent-ink hover:bg-[#ffd479] border border-transparent font-bold shadow-[0_8px_24px_rgba(245,185,66,0.25)]",
-  secondary:
-    "glass-strong text-white hover:bg-white/18 font-semibold",
-  ghost:
-    "bg-transparent text-zinc-200 hover:bg-white/10 border border-white/12 font-semibold",
-  danger:
-    "bg-red-600/90 text-white hover:bg-red-500 border border-transparent font-semibold",
+  gradient: "btn-gradient",
+  glass: "btn-glass",
+  ghost: "btn-ghost",
+  danger: "btn-danger",
 };
 
-const sizes = {
-  sm: "px-3.5 py-2 text-sm rounded-xl",
-  md: "px-5 py-2.5 text-base rounded-xl",
-  lg: "px-7 py-3.5 text-lg rounded-2xl",
+const sizes: Record<Size, string> = {
+  sm: "px-4 py-2 text-xs",
+  md: "px-6 py-2.5 text-sm",
+  lg: "px-7 py-3.5 text-base",
 };
-
-const base =
-  "inline-flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.97]";
-
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: Variant;
-  size?: keyof typeof sizes;
-}
 
 export function Button({
-  variant = "primary",
+  children,
+  variant = "gradient",
   size = "md",
   className = "",
-  children,
-  ...rest
-}: ButtonProps) {
+  type = "button",
+  disabled,
+  onClick,
+  href,
+  target,
+  rel,
+  ariaLabel,
+  title,
+}: {
+  children: ReactNode;
+  variant?: Variant;
+  size?: Size;
+  className?: string;
+  type?: "button" | "submit";
+  disabled?: boolean;
+  onClick?: () => void;
+  href?: string;
+  target?: string;
+  rel?: string;
+  ariaLabel?: string;
+  title?: string;
+}) {
+  const cls = `app-button ${styles[variant]} ${sizes[size]} ${disabled ? "pointer-events-none opacity-55" : ""} ${className}`;
+
+  if (href && !disabled) {
+    return (
+      <Link href={href} target={target} rel={rel} className={cls} aria-label={ariaLabel} title={title}>
+        {children}
+      </Link>
+    );
+  }
+
   return (
     <button
-      data-tv-focus
-      className={`${base} ${styles[variant]} ${sizes[size]} ${className}`}
-      {...rest}
+      type={type}
+      className={cls}
+      disabled={disabled}
+      onClick={onClick}
+      aria-label={ariaLabel}
+      title={title}
     >
       {children}
     </button>
   );
 }
 
-export interface LinkButtonProps
-  extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
-  href: string;
-  variant?: Variant;
-  size?: keyof typeof sizes;
-}
-
 export function LinkButton({
+  children,
   href,
-  variant = "primary",
+  variant = "gradient",
   size = "md",
   className = "",
-  children,
-  ...rest
-}: LinkButtonProps) {
+  ariaLabel,
+  title,
+}: {
+  children: ReactNode;
+  href: string;
+  variant?: Variant;
+  size?: Size;
+  className?: string;
+  ariaLabel?: string;
+  title?: string;
+}) {
   return (
     <Link
       href={href}
-      data-tv-focus
-      className={`${base} ${styles[variant]} ${sizes[size]} ${className}`}
-      {...rest}
+      className={`app-button ${styles[variant]} ${sizes[size]} ${className}`}
+      aria-label={ariaLabel}
+      title={title}
     >
       {children}
     </Link>

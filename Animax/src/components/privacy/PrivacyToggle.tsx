@@ -11,7 +11,7 @@ export function PrivacyToggle({ compact = false }: { compact?: boolean }) {
 
   return (
     <div
-      className={`flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] ${
+      className={`flex items-center justify-between gap-4 rounded-2xl border border-line bg-white/[0.04] ${
         compact ? "p-3" : "p-4"
       }`}
     >
@@ -20,14 +20,14 @@ export function PrivacyToggle({ compact = false }: { compact?: boolean }) {
           <span aria-hidden>🛡️</span> Privacy Shield
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
-              enabled ? "bg-emerald-400/15 text-emerald-300" : "bg-white/10 text-zinc-400"
+              enabled ? "bg-accent-3/15 text-accent-3" : "bg-white/10 text-muted"
             }`}
           >
             {enabled ? "On" : "Off"}
           </span>
         </p>
         {!compact && (
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-muted">
             Blocks third-party trackers, unwanted pop-ups and suspicious links. Playback is
             never affected. {blockedCount > 0 && `(${blockedCount} blocked this visit)`}
           </p>
@@ -41,8 +41,8 @@ export function PrivacyToggle({ compact = false }: { compact?: boolean }) {
         onClick={() => setEnabled(!enabled)}
         className={`relative h-9 w-16 shrink-0 rounded-full border transition-colors ${
           enabled
-            ? "border-emerald-300/50 bg-emerald-400/80"
-            : "border-white/20 bg-white/10"
+            ? "border-accent-3/50 bg-accent-3/80"
+            : "border-line bg-white/10"
         }`}
       >
         <span

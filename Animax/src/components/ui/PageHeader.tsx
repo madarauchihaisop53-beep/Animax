@@ -1,36 +1,31 @@
-import Link from "next/link";
+import { ReactNode } from "react";
 
-/** Big page header used by grid/list pages. */
 export function PageHeader({
   title,
   subtitle,
-  backHref,
-  backLabel,
-  children,
+  actions,
 }: {
   title: string;
   subtitle?: string;
-  backHref?: string;
-  backLabel?: string;
-  children?: React.ReactNode;
+  actions?: ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-[1800px] px-4 pt-8 pb-6 sm:px-6 lg:px-10 lg:pt-12">
-      {backHref && (
-        <Link
-          href={backHref}
-          data-tv-focus
-          className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-zinc-300 hover:bg-white/12 hover:text-white"
-        >
-          ← {backLabel ?? "Back"}
-        </Link>
-      )}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="relative overflow-hidden border-b border-white/[0.06] pt-10 pb-8">
+      <div className="aurora">
+        <div className="aurora-blob drift-a aurora-violet" style={{ width: 420, height: 420, top: "-220px", left: "12%", opacity: 0.16 }} />
+        <div className="aurora-blob drift-b aurora-pink" style={{ width: 360, height: 360, top: "-200px", left: "55%", opacity: 0.1 }} />
+      </div>
+      <div className="mx-auto flex w-full max-w-[1800px] flex-wrap items-end justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <div>
-          <h1 className="text-display text-4xl text-white sm:text-6xl">{title}</h1>
-          {subtitle && <p className="mt-2.5 max-w-2xl text-zinc-400 leading-relaxed">{subtitle}</p>}
+          <div className="flex items-center gap-3">
+            <span className="section-tick" />
+            <h1 className="display-title text-white" style={{ fontSize: "clamp(2.2rem, 4.5vw, 3.6rem)" }}>
+              {title}
+            </h1>
+          </div>
+          {subtitle ? <p className="mt-2.5 ml-[18px] max-w-2xl text-sm text-muted sm:text-base">{subtitle}</p> : null}
         </div>
-        {children}
+        {actions ? <div className="flex items-center gap-3">{actions}</div> : null}
       </div>
     </div>
   );

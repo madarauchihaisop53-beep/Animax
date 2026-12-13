@@ -1,13 +1,68 @@
 "use client";
 
 /**
- * Play / Resume buttons on series & movie detail pages.
+ * Play / Resume buttons on series & movie detail pages and the hero.
  * "Resume" appears only when real playback progress exists in localStorage.
  */
 
 import Link from "next/link";
-import { useLatestForSeries } from "@/hooks/useLibrary";
+import { useLatestForSeries, useWatchlistToggle } from "@/hooks/useLibrary";
 import { episodeLabel } from "@/lib/format";
+
+/** Hero CTA row: Play + My List for the featured item. */
+export function PlayButtons({
+  mediaType,
+  id,
+  title,
+  posterPath,
+  voteAverage,
+}: {
+  mediaType: "tv" | "movie";
+  id: number;
+  title: string;
+  posterPath: string | null;
+  voteAverage: number | null;
+}) {
+  const isMovie = mediaType === "movie";
+  const playHref = isMovie ? `/watch/movie/${id}` : `/watch/tv/${id}/1/1`;
+  const { inList, toggle, enabled } = useWatchlistToggle({
+    id,
+    mediaType,
+    title,
+    posterPath,
+    voteAverage,
+  });
+
+  return (
+    <>
+      <Link
+        href={playHref}
+        data-tv-focus
+        className="btn-gradient app-button px-8 py-4 text-lg"
+      >
+        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M8 5.5v13l11-6.5z" />
+        </svg>
+        {isMovie ? "Play Movie" : "Play · S1 E1"}
+      </Link>
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={!enabled}
+        data-tv-focus
+        className={`btn-glass app-button px-7 py-4 text-base ${inList ? "border-accent/70" : ""}`}
+      >
+        <span aria-hidden className="text-lg leading-none">{inList ? "✓" : "+"}</span>
+        {inList ? "In My List" : "My List"}
+      </button>
+    </>
+  );
+}
+
+/**
+ * Play / Resume buttons on series & movie detail pages.
+ * "Resume" appears only when real playback progress exists in localStorage.
+ */
 
 export function SeriesPlayButtons({
   tvId,
@@ -37,7 +92,7 @@ export function SeriesPlayButtons({
       <Link
         href={href}
         data-tv-focus
-        className="inline-flex min-w-[190px] items-center justify-center gap-2 rounded-xl bg-accent px-7 py-3.5 text-lg font-bold text-accent-ink hover:bg-[#ffd479]"
+        className="btn-gradient app-button min-w-[190px] px-8 py-4 text-lg"
       >
         <span aria-hidden>▶</span>
         {resumable
@@ -48,7 +103,7 @@ export function SeriesPlayButtons({
         <Link
           href={startHref}
           data-tv-focus
-          className="inline-flex items-center justify-center gap-2 glass rounded-xl px-6 py-3.5 font-semibold text-white hover:bg-white/20"
+          className="btn-glass app-button px-7 py-4 text-base"
         >
           Start from {episodeLabel(startSeason, startEpisode)}
         </Link>
@@ -62,7 +117,7 @@ export function MoviePlayButton({ movieId }: { movieId: number }) {
     <Link
       href={`/watch/movie/${movieId}`}
       data-tv-focus
-      className="inline-flex min-w-[190px] items-center justify-center gap-2 rounded-xl bg-accent px-7 py-3.5 text-lg font-bold text-accent-ink hover:bg-[#ffd479]"
+      className="btn-gradient app-button min-w-[190px] px-8 py-4 text-lg"
     >
       <span aria-hidden>▶</span> Play Movie
     </Link>

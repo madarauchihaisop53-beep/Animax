@@ -189,6 +189,7 @@ export interface DiscoverParams {
   sortBy?: string;
   page?: number;
   language?: string;
+  voteCountGte?: number;
 }
 
 function discoverParams(p: DiscoverParams): Params {
@@ -196,6 +197,7 @@ function discoverParams(p: DiscoverParams): Params {
   if (p.genres) params.with_genres = p.genres;
   if (p.sortBy) params.sort_by = p.sortBy;
   if (p.language) params.with_original_language = p.language;
+  if (p.voteCountGte) params["vote_count.gte"] = p.voteCountGte;
   return params;
 }
 
@@ -212,8 +214,8 @@ export const discoverTv = (p: DiscoverParams = {}) =>
   }, 600);
 
 /** Anime = Animation genre (16) with Japanese original language — real TMDb discover. */
-export const getAnimeSeries = (page = 1, sortBy = "popularity.desc") =>
-  discoverTv({ genres: "16", language: "ja", sortBy, page });
+export const getAnimeSeries = (page = 1, sortBy = "popularity.desc", voteCountGte?: number) =>
+  discoverTv({ genres: "16", language: "ja", sortBy, page, voteCountGte });
 
 export const getAnimeMovies = (page = 1, sortBy = "popularity.desc") =>
   discoverMovies({ genres: "16", language: "ja", sortBy, page });

@@ -1,7 +1,7 @@
 export function Spinner({ label = "Loading" }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-3 py-10 text-zinc-300" role="status">
-      <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-white/15 border-t-accent" />
+    <div className="flex items-center justify-center gap-3 py-10 text-muted" role="status">
+      <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-line border-t-accent" />
       <span className="text-sm font-medium tracking-wide">{label}…</span>
     </div>
   );

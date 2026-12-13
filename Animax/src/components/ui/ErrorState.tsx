@@ -14,12 +14,12 @@ export function ErrorState({
   retryHref?: string;
 }) {
   return (
-    <div className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-panel/80 px-8 py-12 text-center">
-      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-500/15 text-3xl">
+    <div className="mx-auto max-w-xl rounded-2xl border border-line bg-panel/80 px-8 py-12 text-center">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-danger/15 text-3xl">
         ⚠️
       </div>
       <h2 className="text-display text-3xl text-white">{title}</h2>
-      {message && <p className="mt-3 text-zinc-300">{message}</p>}
+      {message && <p className="mt-3 text-muted">{message}</p>}
       <div className="mt-6 flex justify-center gap-3">
         {onRetry && (
           <Button onClick={onRetry}>Try again</Button>
@@ -35,7 +35,7 @@ function Button({ onClick, children }: { onClick: () => void; children: React.Re
     <button
       data-tv-focus
       onClick={onClick}
-      className="rounded-xl bg-accent px-6 py-3 font-bold text-accent-ink hover:bg-[#ffd479]"
+      className="rounded-xl bg-accent px-6 py-3 font-bold text-white hover:brightness-110"
     >
       {children}
     </button>
@@ -54,12 +54,12 @@ export function EmptyState({
   ctaLabel?: string;
 }) {
   return (
-    <div className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-panel/60 px-8 py-14 text-center">
+    <div className="mx-auto max-w-xl rounded-2xl border border-line bg-panel/60 px-8 py-14 text-center">
       <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-white/5 text-3xl">
         🎬
       </div>
       <h2 className="text-display text-3xl text-white">{title}</h2>
-      <p className="mt-3 text-zinc-300">{message}</p>
+      <p className="mt-3 text-muted">{message}</p>
       {ctaHref && ctaLabel && (
         <div className="mt-6">
           <LinkButton href={ctaHref}>{ctaLabel}</LinkButton>

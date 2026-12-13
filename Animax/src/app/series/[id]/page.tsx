@@ -72,7 +72,7 @@ export default async function SeriesDetailsPage({ params }: Props) {
             {poster ? (
               <Image src={poster} alt={show.name} fill priority sizes="288px" className="object-cover" />
             ) : (
-              <div className="flex h-full items-center justify-center text-5xl text-zinc-600">🎞️</div>
+              <div className="flex h-full items-center justify-center text-5xl text-faint">🎞️</div>
             )}
           </div>
 
@@ -81,11 +81,11 @@ export default async function SeriesDetailsPage({ params }: Props) {
             {show.original_name && show.original_name !== show.name && (
               <p className="mt-2 text-lg italic text-accent">{show.original_name}</p>
             )}
-            {show.tagline && <p className="mt-2 text-sm text-zinc-300">{show.tagline}</p>}
+            {show.tagline && <p className="mt-2 text-sm text-muted">{show.tagline}</p>}
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-200">
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-white/90">
               {score > 0 && (
-                <span className="glass rounded-full px-3 py-1 text-amber-300">★ {formatRating(score)}</span>
+                <span className="glass rounded-full px-3 py-1 text-star">★ {formatRating(score)}</span>
               )}
               {show.first_air_date && (
                 <span className="glass rounded-full px-3 py-1">
@@ -109,7 +109,7 @@ export default async function SeriesDetailsPage({ params }: Props) {
             </div>
 
             {show.overview && (
-              <p className="mt-5 max-w-3xl text-base leading-relaxed text-zinc-200 sm:text-lg">{show.overview}</p>
+              <p className="mt-5 max-w-3xl text-base leading-relaxed text-white/90 sm:text-lg">{show.overview}</p>
             )}
 
             <div className="mt-7">
@@ -130,7 +130,7 @@ export default async function SeriesDetailsPage({ params }: Props) {
               />
             </div>
 
-            <p className="mt-4 text-xs text-zinc-500">
+            <p className="mt-4 text-xs text-muted">
               {show.first_air_date && <>First aired {show.first_air_date}</>}
               {show.networks.length > 0 && <> · {show.networks.map((n) => n.name).join(", ")}</>}
               {runtime && <> · ~{formatRuntime(runtime)}/ep</>}

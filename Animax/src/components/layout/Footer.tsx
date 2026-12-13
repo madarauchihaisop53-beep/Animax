@@ -1,48 +1,87 @@
 import Link from "next/link";
-import { SITE_NAME } from "@/lib/constants";
 
 export function Footer() {
   return (
-    <footer className="mt-16 border-t border-white/5 bg-black/40">
-      <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-4 px-4 pt-10 pb-28 text-sm text-zinc-400 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-10 lg:pb-10">
+    <footer className="relative mt-16 border-t border-white/[0.07] bg-black">
+      <div className="edge-light" />
+      <div className="mx-auto grid w-full max-w-[1800px] gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[2fr_1fr_1fr_1.2fr] lg:px-10">
         <div>
-          <p className="text-display text-2xl text-white">
-            ANIMAX
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent via-[#b14bff] to-accent-2">
+              <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
+                <path d="M4 19 L12 4 L20 19" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M7.2 14 H16.8" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+              </svg>
+            </span>
+            <div>
+              <div className="display-title text-grad text-[1.75rem] leading-none tracking-[0.06em]">ANIMAX</div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.32em] text-faint">
+                Anime, refined
+              </div>
+            </div>
+          </div>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">
+            Stream anime series, seasons and movies in a cinematic, black-first experience.
+            Your list and progress stay on your device — no account, no tracking.
           </p>
-          <p className="mt-1 max-w-xl">
-            A personal anime streaming site. Catalog by{" "}
-            <a
-              href="https://anikotoapi.site/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-white"
-            >
-              Anikoto
-            </a>
-            . Playback via the{" "}
-            <a
-              href="https://megaplay.buzz/api"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-white"
-            >
-              MegaPlay embed player
-            </a>
-            . {SITE_NAME} hosts no video files.
-          </p>
-          <p className="mt-2 text-zinc-500">Made by Burhanuddin Shah</p>
         </div>
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
-          <Link href="/" data-tv-focus className="rounded hover:text-white">Home</Link>
-          <Link href="/movies" data-tv-focus className="rounded hover:text-white">Movies</Link>
-          <Link href="/anime" data-tv-focus className="rounded hover:text-white">Series</Link>
-          <Link href="/genres" data-tv-focus className="rounded hover:text-white">Genres</Link>
-          <Link href="/search" data-tv-focus className="rounded hover:text-white">Search</Link>
-          <Link href="/watchlist" data-tv-focus className="rounded hover:text-white">My List</Link>
-          <Link href="/continue-watching" data-tv-focus className="rounded hover:text-white">Continue</Link>
-          <Link href="/recently-watched" data-tv-focus className="rounded hover:text-white">History</Link>
-        </nav>
+
+        <FooterColumn
+          title="Browse"
+          links={[
+            { href: "/anime", label: "Series" },
+            { href: "/movies", label: "Anime Movies" },
+            { href: "/genres", label: "Genres" },
+            { href: "/search", label: "Search" },
+          ]}
+        />
+
+        <FooterColumn
+          title="You"
+          links={[
+            { href: "/watchlist", label: "My List" },
+            { href: "/continue-watching", label: "Continue Watching" },
+            { href: "/recently-watched", label: "History" },
+          ]}
+        />
+
+        <div>
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.22em] text-white/80">About</h3>
+          <p className="mt-4 text-sm leading-relaxed text-muted">
+            Built for speed and beauty. All images and metadata belong to their respective
+            owners. Playback is powered by MegaPlay.
+          </p>
+          <p className="mt-3 text-sm text-faint">
+            {new Date().getFullYear()} Animax. For personal use.
+          </p>
+        </div>
       </div>
     </footer>
+  );
+}
+
+function FooterColumn({
+  title,
+  links,
+}: {
+  title: string;
+  links: Array<{ href: string; label: string }>;
+}) {
+  return (
+    <div>
+      <h3 className="text-[11px] font-bold uppercase tracking-[0.22em] text-white/80">{title}</h3>
+      <ul className="mt-4 space-y-2.5">
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              className="link-slide text-sm text-muted hover:text-white"
+            >
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -12,7 +12,7 @@ export interface CardItem {
   subtitle?: string;
   type?: string;
   progressPercent?: number;
-  href?: string;
+  href: string;
 }
 
 export function titleOf(item: TmdbListResult): string {

@@ -41,7 +41,7 @@ export function MediaRow({
             <Link
               href={seeAllHref}
               data-tv-focus
-              className="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-sm font-semibold text-zinc-300 hover:bg-white/12 hover:text-white"
+              className="rounded-full border border-line bg-white/5 px-3.5 py-1.5 text-sm font-semibold text-muted hover:bg-white/12 hover:text-white"
             >
               See all →
             </Link>

@@ -1,136 +1,229 @@
 "use client";
 
-/**
- * Animax glassmorphism navigation bar.
- * - Desktop / TV (lg+): translucent glass bar — logo, Search beside it, primary
- *   nav (Home, Movies, TV Shows, Anime, Genres) with icons + gold active
- *   indicator, then My List / Continue / History.
- * - Mobile / tablet (<lg): this bar keeps only the logo + Search pill; the full
- *   navigation lives in the pill-shaped glass tab bar at the bottom
- *   (see MobileTabBar).
- * - Keyboard + TV remote friendly (every item is a [data-tv-focus] link).
- */
-
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { LIBRARY_NAV_ITEMS, NAV_ITEMS, type NavItem } from "@/lib/constants";
-import { LibraryIcon, NavIcon, SearchIcon } from "./NavIcons";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useWatchlist, useContinueWatching, useRecentlyWatched } from "@/hooks/useLibrary";
 
-function isActive(pathname: string, item: NavItem): boolean {
-  if (item.match) return item.match(pathname);
-  return item.href === "/"
-    ? pathname === "/"
-    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+const NAV = [
+  { href: "/", label: "Home", icon: IconHome },
+  { href: "/movies", label: "Movies", icon: IconFilm },
+  { href: "/anime", label: "Series", icon: IconTv },
+  { href: "/genres", label: "Genres", icon: IconGrid },
+];
+
+function isActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(href + "/");
 }
 
-function isTypingTarget(): boolean {
-  const el = document.activeElement as HTMLElement | null;
-  if (!el) return false;
-  const tag = el.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+export function SiteHeader() {
+  return (
+    <Suspense fallback={null}>
+      <HeaderInner />
+    </Suspense>
+  );
 }
 
-export function Header() {
+function HeaderInner() {
   const pathname = usePathname();
   const router = useRouter();
-  const isWatch = pathname.startsWith("/watch/");
+  const searchParams = useSearchParams();
+  const [query, setQuery] = useState("");
+  const [progress, setProgress] = useState(0);
 
-  // Global shortcut: "/" opens search (never while typing).
+  const watchlist = useWatchlist();
+  const cw = useContinueWatching();
+  const history = useRecentlyWatched();
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (isTypingTarget()) return;
-      if (e.key === "/") {
-        e.preventDefault();
-        router.push("/search");
-      }
+    const onScroll = () => {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(h > 0 ? Math.min(1, window.scrollY / h) : 0);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
-  // The watch page owns the whole screen (player + its own controls).
-  if (isWatch) return null;
-
-  const navChip = (item: NavItem, active: boolean) =>
-    `group relative flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-[15px] font-semibold whitespace-nowrap transition-all duration-200 lg:px-4 lg:text-base ${
-      active
-        ? "bg-white/15 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]"
-        : "text-zinc-300 hover:bg-white/8 hover:text-white"
-    }`;
+  function submitSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const q = query.trim();
+    if (!q) return;
+    router.push(`/search?q=${encodeURIComponent(q)}`);
+  }
 
   return (
-    <header className="sticky top-0 z-40 px-2 pt-2 sm:px-3 sm:pt-3">
-      <div className="glass mx-auto flex w-full max-w-[1800px] items-center gap-2 rounded-2xl px-3 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.45)] sm:gap-3 sm:px-4">
-        {/* brand */}
-        <Link
-          href="/"
-          data-tv-focus
-          className="shrink-0 rounded-lg px-1.5 py-1 text-display text-[26px] leading-none tracking-wide text-white sm:text-3xl"
-        >
-          ANIMAX
-        </Link>
+    <>
+      <div
+        className="scroll-progress"
+        style={{ transform: `scaleX(${Math.max(0.02, progress)})` }}
+      />
+      <header className="glass-strong sticky top-0 z-50 border-x-0 border-t-0">
+        <div className="mx-auto flex h-16 w-full max-w-[1800px] items-center gap-2 px-4 sm:px-6 lg:h-[72px] lg:gap-3 lg:px-10">
+          <Link
+            href="/"
+            className="group flex shrink-0 items-center gap-2.5"
+            aria-label="Animax home"
+          >
+            <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-accent via-[#b14bff] to-accent-2 shadow-[0_8px_24px_-8px_rgba(124,92,255,0.7)]">
+              <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
+                <path d="M4 19 L12 4 L20 19" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M7.2 14 H16.8" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+              </svg>
+            </span>
+            <span className="display-title text-gradient hidden text-[1.65rem] leading-none tracking-[0.06em] sm:inline text-grad">
+              ANIMAX
+            </span>
+          </Link>
 
-        {/* search — beside the logo, always visible */}
-        <Link
-          href="/search"
-          data-tv-focus
-          aria-label="Search anime"
-          title="Search"
-          className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors lg:px-4 lg:text-base ${
-            isActive(pathname, { href: "/search", label: "Search" })
-              ? "border-white bg-white text-black"
-              : "border-white/20 bg-white/8 text-white hover:bg-white/16"
-          }`}
-        >
-          <SearchIcon />
-          <span>Search</span>
-        </Link>
-
-        {/* primary nav — desktop & TV only (mobile uses the bottom tab bar) */}
-        <nav
-          aria-label="Primary"
-          className="no-scrollbar -mx-1 hidden flex-1 items-center gap-1 overflow-x-auto px-1 lg:flex"
-        >
-          {NAV_ITEMS.map((item) => {
-            const active = isActive(pathname, item);
-            return (
-              <Link key={item.href} href={item.href} data-tv-focus className={navChip(item, active)}>
-                {item.icon && <NavIcon icon={item.icon} />}
-                <span>{item.label}</span>
-                {active && (
-                  <span aria-hidden className="absolute inset-x-4 bottom-0.5 h-[3px] rounded-full bg-accent" />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* library icon links — desktop & TV */}
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 lg:ml-0 lg:gap-2">
-          {LIBRARY_NAV_ITEMS.map((item) => {
-            const active = isActive(pathname, item);
-            return (
+          <nav className="ml-2 hidden items-center gap-1 lg:flex">
+            {NAV.map(({ href, label, icon: Icon }) => (
               <Link
-                key={item.href}
-                href={item.href}
-                data-tv-focus
-                title={item.label}
-                aria-label={item.label}
-                className={`hidden items-center gap-2 rounded-full border px-2.5 py-2 text-sm font-semibold transition-colors lg:flex lg:px-3.5 ${
-                  active
-                    ? "border-white/25 bg-white/15 text-white"
-                    : "border-transparent text-zinc-300 hover:bg-white/8 hover:text-white"
-                }`}
+                key={href}
+                href={href}
+                className={`pill-nav flex items-center gap-2 ${isActive(pathname, href) ? "pill-nav-active" : ""}`}
               >
-                <LibraryIcon href={item.href} />
-                <span className="hidden xl:inline">{item.label}</span>
+                <Icon className="h-[18px] w-[18px]" />
+                {label}
               </Link>
-            );
-          })}
+            ))}
+          </nav>
+
+          <form
+            onSubmit={submitSearch}
+            className="ml-auto hidden w-full max-w-[300px] items-center md:flex"
+            role="search"
+          >
+            <div className="relative w-full">
+              <IconSearch className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-faint" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search anime, movies…"
+                aria-label="Search"
+                className="app-input h-10 w-full rounded-full pl-10 pr-20 text-sm"
+              />
+              <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-line bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-faint lg:block">
+                ENTER
+              </kbd>
+            </div>
+          </form>
+
+          <div className="ml-auto flex items-center gap-1 md:ml-2">
+            <Link
+              href="/search"
+              className="btn-glass app-button h-10 px-3.5 text-sm md:hidden"
+              aria-label="Search"
+            >
+              <IconSearch className="h-[18px] w-[18px]" />
+            </Link>
+
+            <Link
+              href="/watchlist"
+              className={`pill-nav relative flex items-center gap-2 ${isActive(pathname, "/watchlist") ? "pill-nav-active" : ""}`}
+            >
+              <IconBookmark className="h-[18px] w-[18px]" />
+              <span className="hidden xl:inline">My List</span>
+              {watchlist.length > 0 && (
+                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(255,61,119,0.6)]">
+                  {watchlist.length}
+                </span>
+              )}
+            </Link>
+            <Link
+              href="/continue-watching"
+              className={`pill-nav relative hidden items-center gap-2 lg:flex ${isActive(pathname, "/continue-watching") ? "pill-nav-active" : ""}`}
+            >
+              <IconPlayCircle className="h-[18px] w-[18px]" />
+              <span className="hidden xl:inline">Continue</span>
+              {cw.length > 0 && (
+                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(255,61,119,0.6)]">
+                  {cw.length}
+                </span>
+              )}
+            </Link>
+            <Link
+              href="/recently-watched"
+              className={`pill-nav relative hidden items-center gap-2 lg:flex ${isActive(pathname, "/recently-watched") ? "pill-nav-active" : ""}`}
+            >
+              <IconClock className="h-[18px] w-[18px]" />
+              <span className="hidden xl:inline">History</span>
+              {history.length > 0 && (
+                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(255,61,119,0.6)]">
+                  {history.length}
+                </span>
+              )}
+            </Link>
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
+  );
+}
+
+/* Icons */
+function IconHome({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z" />
+    </svg>
+  );
+}
+function IconFilm({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="3" width="20" height="18" rx="3" />
+      <path d="M7 3v18M17 3v18M2 9h20M2 15h20" />
+    </svg>
+  );
+}
+function IconTv({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="6" width="20" height="13" rx="2.5" />
+      <path d="m7 2 5 4 5-4" />
+    </svg>
+  );
+}
+function IconGrid({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+      <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
+      <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
+      <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+    </svg>
+  );
+}
+function IconSearch({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  );
+}
+function IconBookmark({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z" />
+    </svg>
+  );
+}
+function IconPlayCircle({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m10 8.5 6 3.5-6 3.5z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+function IconClock({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.5 2" />
+    </svg>
   );
 }

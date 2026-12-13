@@ -20,14 +20,14 @@ export function Select({
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {label && (
-        <label htmlFor={selectId} className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+        <label htmlFor={selectId} className="text-xs font-semibold tracking-wider text-muted uppercase">
           {label}
         </label>
       )}
       <select
         id={selectId}
         data-tv-focus
-        className="cine-select w-full rounded-xl border border-white/12 bg-panel-2 px-4 py-3 pr-10 text-base text-white"
+        className="app-select w-full rounded-xl border border-line bg-panel-2 px-4 py-3 pr-10 text-base text-white"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -60,11 +60,11 @@ export function Toggle({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-4 rounded-xl border border-white/10 bg-panel-2 px-4 py-3 text-left hover:bg-white/5"
+      className="flex w-full items-center justify-between gap-4 rounded-xl border border-line bg-panel-2 px-4 py-3 text-left hover:bg-white/5"
     >
       <span>
         <span className="block text-base font-medium text-white">{label}</span>
-        {description && <span className="mt-0.5 block text-xs text-zinc-400">{description}</span>}
+        {description && <span className="mt-0.5 block text-xs text-muted">{description}</span>}
       </span>
       <span
         className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${

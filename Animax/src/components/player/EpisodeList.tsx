@@ -91,7 +91,7 @@ export function EpisodeList({
       )}
 
       {loading && <Spinner label="Loading episodes" />}
-      {error && <p className="text-sm text-red-300">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
 
       {data && !loading && (
         <ul className="flex flex-col gap-2">
@@ -138,19 +138,19 @@ export function EpisodeList({
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 text-sm font-semibold text-white">
-                      <span className={active ? "text-accent" : "text-zinc-400"}>
+                      <span className={active ? "text-accent" : "text-muted"}>
                         {episodeLabel(ep.season_number, ep.episode_number)}
                       </span>
                       <span className="truncate">{ep.name || `Episode ${ep.episode_number}`}</span>
                     </p>
                     {ep.overview && (
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">
                         {ep.overview}
                       </p>
                     )}
-                    <p className="mt-1 flex items-center gap-3 text-xs text-zinc-500">
+                    <p className="mt-1 flex items-center gap-3 text-xs text-muted">
                       {ep.vote_average > 0 && (
-                        <span className="font-semibold text-amber-300">★ {formatRating(ep.vote_average)}</span>
+                        <span className="font-semibold text-star">★ {formatRating(ep.vote_average)}</span>
                       )}
                       {pct > 0 && <span>{pct}% watched</span>}
                     </p>
@@ -158,7 +158,7 @@ export function EpisodeList({
                   <div className="flex items-center">
                     <span
                       className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                        active ? "bg-accent text-accent-ink" : "bg-white/10 text-white"
+                        active ? "bg-accent text-white" : "bg-white/10 text-white"
                       }`}
                       aria-hidden
                     >

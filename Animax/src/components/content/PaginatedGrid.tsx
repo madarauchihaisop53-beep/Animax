@@ -83,7 +83,7 @@ export function PaginatedGrid({
   return (
     <div className="flex flex-col gap-8">
       {items.length === 0 && !loading ? (
-        <div className="glass rounded-2xl p-10 text-center text-zinc-300">
+        <div className="glass rounded-2xl p-10 text-center text-muted">
           {emptyMessage ?? "Nothing here yet."}
         </div>
       ) : (
@@ -98,11 +98,11 @@ export function PaginatedGrid({
         </div>
       )}
 
-      {error && <p className="text-center text-sm text-red-300">{error}</p>}
+      {error && <p className="text-center text-sm text-danger">{error}</p>}
 
       {page < maxPages && !loading && (
         <div className="flex justify-center">
-          <Button variant="secondary" onClick={loadMore}>
+          <Button variant="glass" onClick={loadMore}>
             {loading ? <Spinner label="Loading" /> : "Load more"}
           </Button>
         </div>

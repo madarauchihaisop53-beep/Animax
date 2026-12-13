@@ -112,7 +112,7 @@ export default function SearchPage() {
     <div className="mx-auto w-full max-w-[1800px] px-4 pb-14 sm:px-6 lg:px-10">
       <div className="mb-6 max-w-3xl">
         <h1 className="text-display text-4xl text-white sm:text-5xl">Search</h1>
-        <p className="mt-2 text-sm text-zinc-400">
+        <p className="mt-2 text-sm text-muted">
           Searches the full anime catalog — every show, every season, and anime movies.
         </p>
       </div>
@@ -124,7 +124,7 @@ export default function SearchPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search titles, or type a TMDB series ID…"
-          className="glass-strong min-w-[260px] flex-1 rounded-xl px-4 py-3 text-base text-white outline-none ring-1 ring-white/12 placeholder:text-zinc-500 focus:ring-accent/60"
+          className="glass-strong min-w-[260px] flex-1 rounded-xl px-4 py-3 text-base text-white outline-none ring-1 ring-white/12 placeholder:text-muted focus:ring-accent/60"
         />
         <Select
           value={type}
@@ -158,7 +158,7 @@ export default function SearchPage() {
       </div>
 
       {idJump && (
-        <p className="mt-4 text-sm text-zinc-300">
+        <p className="mt-4 text-sm text-muted">
           Open directly:{" "}
           <Link href={`/series/${idJump}`} className="text-accent underline">
             series #{idJump}
@@ -172,18 +172,18 @@ export default function SearchPage() {
 
       <div className="mt-8">
         {loading && (
-          <div className="flex items-center justify-center gap-3 py-16 text-zinc-400">
+          <div className="flex items-center justify-center gap-3 py-16 text-muted">
             <Spinner label="Searching" /> Searching the catalog…
           </div>
         )}
-        {error && <p className="py-10 text-center text-sm text-red-300">{error}</p>}
+        {error && <p className="py-10 text-center text-sm text-danger">{error}</p>}
         {!loading && !error && debouncedQuery && filtered.length === 0 && (
-          <div className="glass rounded-2xl p-10 text-center text-zinc-300">
+          <div className="glass rounded-2xl p-10 text-center text-muted">
             No anime matches for “{debouncedQuery}”. Try a different spelling or clear the filters.
           </div>
         )}
         {!debouncedQuery && !loading && (
-          <div className="glass rounded-2xl p-10 text-center text-zinc-400">
+          <div className="glass rounded-2xl p-10 text-center text-muted">
             Start typing to search — e.g. “Black Clover”, “Frieren”, or “Doraemon”.
           </div>
         )}

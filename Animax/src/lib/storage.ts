@@ -15,8 +15,8 @@ export interface WatchlistItem {
   mediaType: LibraryMediaType;
   title: string;
   posterPath: string | null;
-  backdropPath: string | null;
-  voteAverage: number;
+  backdropPath?: string | null;
+  voteAverage?: number | null;
   year?: string;
   genres?: string[];
 }

@@ -11,7 +11,7 @@ export default function WatchlistPage() {
       <PageHeader title="My List" subtitle="Saved on this device — no account needed." />
       <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-10">
         {items.length === 0 ? (
-          <div className="glass rounded-2xl p-10 text-center text-zinc-300">
+          <div className="glass rounded-2xl p-10 text-center text-muted">
             Your list is empty. Add shows and movies with the + My List button.
           </div>
         ) : (
@@ -20,8 +20,8 @@ export default function WatchlistPage() {
             mediaType: w.mediaType,
             title: w.title,
             posterPath: w.posterPath,
-            voteAverage: w.voteAverage,
-            year: w.year,
+            voteAverage: w.voteAverage ?? 0,
+            year: w.year ?? "",
             href: w.mediaType === "movie" ? `/movie/${w.id}` : `/series/${w.id}`,
           }))} />
         )}

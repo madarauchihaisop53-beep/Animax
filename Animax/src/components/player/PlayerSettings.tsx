@@ -40,7 +40,7 @@ export function PlayerSettingsPanel({
       <button
         data-tv-focus
         onClick={() => onChange({ ...DEFAULT_PLAYER_SETTINGS })}
-        className="mt-2 glass rounded-xl px-4 py-3 font-semibold text-zinc-200 hover:bg-white/10"
+        className="mt-2 glass rounded-xl px-4 py-3 font-semibold text-white/90 hover:bg-white/10"
       >
         Reset to defaults
       </button>

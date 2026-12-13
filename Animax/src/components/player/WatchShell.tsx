@@ -179,7 +179,7 @@ export function WatchShell(props: WatchShellProps) {
             {title}
             {isTv && <span className="ml-2 text-accent">{episodeLabel(season, episode!)}</span>}
           </h1>
-          {subtitle && <p className="truncate text-xs text-zinc-400 sm:text-sm">{subtitle}</p>}
+          {subtitle && <p className="truncate text-xs text-muted sm:text-sm">{subtitle}</p>}
         </div>
         {watchlistItem && <WatchlistButton item={watchlistItem} />}
       </div>
@@ -199,7 +199,7 @@ export function WatchShell(props: WatchShellProps) {
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
             <span className="text-5xl">🎞️</span>
             <p className="text-lg font-semibold text-white">No stream for this episode yet</p>
-            <p className="max-w-md text-sm text-zinc-400">
+            <p className="max-w-md text-sm text-muted">
               The stream catalog doesn&apos;t list this episode yet. Try the dubbed version or check
               back later.
             </p>
@@ -207,7 +207,7 @@ export function WatchShell(props: WatchShellProps) {
         )}
       </div>
 
-      {resumeHint && <p className="mt-3 text-xs text-zinc-500">{resumeHint}</p>}
+      {resumeHint && <p className="mt-3 text-xs text-muted">{resumeHint}</p>}
 
       {/* Controls */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -230,7 +230,7 @@ export function WatchShell(props: WatchShellProps) {
               }}
               className={`rounded-full px-5 py-2.5 text-sm font-bold transition-colors disabled:opacity-40 ${
                 nextEp || crossNext
-                  ? "bg-accent-ink border border-accent/60 text-accent hover:bg-accent hover:text-accent-ink"
+                  ? "bg-accent-ink border border-accent/60 text-accent hover:bg-accent hover:text-white"
                   : "glass text-white"
               }`}
             >
@@ -269,7 +269,7 @@ export function WatchShell(props: WatchShellProps) {
             <button
               data-tv-focus
               onClick={() => setDrawer(null)}
-              className="rounded-full border border-white/12 px-4 py-1.5 text-sm font-semibold text-zinc-200 hover:bg-white/10"
+              className="rounded-full border border-line px-4 py-1.5 text-sm font-semibold text-white/90 hover:bg-white/10"
             >
               Close
             </button>
@@ -291,7 +291,7 @@ export function WatchShell(props: WatchShellProps) {
             <button
               data-tv-focus
               onClick={() => setDrawer(null)}
-              className="rounded-full border border-white/12 px-4 py-1.5 text-sm font-semibold text-zinc-200 hover:bg-white/10"
+              className="rounded-full border border-line px-4 py-1.5 text-sm font-semibold text-white/90 hover:bg-white/10"
             >
               Close
             </button>
@@ -301,9 +301,9 @@ export function WatchShell(props: WatchShellProps) {
       )}
 
       {overview && (
-        <p className="mt-6 max-w-3xl text-sm leading-relaxed text-zinc-300">{overview}</p>
+        <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted">{overview}</p>
       )}
-      <p className="mt-3 text-xs text-zinc-500">
+      <p className="mt-3 text-xs text-muted">
         Tip: press OK on the player for its own controls (quality, speed, subtitles). Remote Back
         closes panels first, then leaves the player.
       </p>

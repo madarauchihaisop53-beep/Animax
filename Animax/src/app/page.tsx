@@ -23,7 +23,7 @@ export const revalidate = 1800;
 export default async function HomePage() {
   const [popular, topRated, movies, thisYear] = await Promise.all([
     getAnimeSeries(1).catch(() => null),
-    getAnimeSeries(1, "vote_average.desc").catch(() => null),
+    getAnimeSeries(1, "vote_average.desc", 50).catch(() => null),
     getAnimeMovies(1).catch(() => null),
     discoverTv({
       genres: "16",

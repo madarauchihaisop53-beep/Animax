@@ -35,15 +35,15 @@ function ProgressCard({ entry }: { entry: ProgressEntry }) {
         </div>
         <div className="p-3">
           <p className="truncate text-sm font-semibold text-white">{entry.title}</p>
-          <p className="mt-0.5 truncate text-xs text-zinc-400">
+          <p className="mt-0.5 truncate text-xs text-muted">
             {label}
             {entry.episodeTitle ? ` · ${entry.episodeTitle}` : ""} · {formatClock(entry.currentTime)} in
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <span className="rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-accent-ink">
+            <span className="rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-white">
               {entry.ended ? "Watch again" : "Play"}
             </span>
-            <span className="text-xs text-zinc-500">{Math.round(entry.percent)}% watched</span>
+            <span className="text-xs text-muted">{Math.round(entry.percent)}% watched</span>
           </div>
         </div>
       </div>
@@ -56,7 +56,7 @@ export function ContinueWatchingView() {
   return (
     <section className="mt-8">
       {entries.length === 0 ? (
-        <div className="glass rounded-2xl p-8 text-center text-zinc-300">
+        <div className="glass rounded-2xl p-8 text-center text-muted">
           Nothing in progress yet — start watching something and it will show up here.
         </div>
       ) : (
@@ -75,7 +75,7 @@ export function RecentlyWatchedView() {
   return (
     <section className="mt-8">
       {entries.length === 0 ? (
-        <div className="glass rounded-2xl p-8 text-center text-zinc-300">
+        <div className="glass rounded-2xl p-8 text-center text-muted">
           Your watch history is empty. Anything you play shows up here.
         </div>
       ) : (

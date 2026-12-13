@@ -22,7 +22,7 @@ export function GenreChips({ genres }: { genres: Genre[] }) {
             key={g.name}
             href={`/genres?genre=${encodeURIComponent(g.name)}`}
             data-tv-focus
-            className="glass rounded-full px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-white/12 hover:text-white"
+            className="glass rounded-full px-4 py-2 text-sm font-semibold text-white/90 hover:bg-white/12 hover:text-white"
           >
             {g.name}
           </Link>
@@ -30,7 +30,7 @@ export function GenreChips({ genres }: { genres: Genre[] }) {
         <Link
           href="/genres"
           data-tv-focus
-          className="rounded-full border border-accent/35 bg-accent/10 px-4 py-2 text-sm font-semibold text-amber-200 hover:bg-accent/20"
+          className="rounded-full border border-accent/35 bg-accent/10 px-4 py-2 text-sm font-semibold text-star hover:bg-accent/20"
         >
           All genres →
         </Link>
