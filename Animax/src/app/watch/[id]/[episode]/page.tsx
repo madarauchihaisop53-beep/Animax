@@ -16,7 +16,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const { data } = await getSeries(id);
     return { title: `Watch ${titleOf(data.anime)} · Ep ${episode}` };
-  } catch {
+  } catch (err) {
+    if (err instanceof AnikotoError && err.status === 404) notFound();
     return { title: "Watch" };
   }
 }

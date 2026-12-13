@@ -24,7 +24,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: titleOf(data.anime),
       description: data.anime.description || `Watch ${titleOf(data.anime)} on Animax.`,
     };
-  } catch {
+  } catch (err) {
+    if (err instanceof AnikotoError && err.status === 404) notFound();
     return { title: "Series" };
   }
 }
