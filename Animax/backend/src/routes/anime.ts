@@ -1,12 +1,12 @@
 import { Router, Request, Response } from 'express';
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { getPrisma } from '../services/prisma';
 import { AnikotoProvider } from '../providers/AnikotoProvider';
 import { AniListProvider } from '../providers/AniListProvider';
 import { animeCache } from '../services/cache';
 import { authMiddleware } from '../middleware/auth';
 
 const router = Router();
-const prisma = new PrismaClient();
 const anikoto = new AnikotoProvider();
 const anilist = new AniListProvider();
 
@@ -58,7 +58,7 @@ async function attachSlugs<T extends { slug: string | null; mal_id?: string; ani
   try {
     for (const item of items) {
       if (item.slug) continue;
-      const row = await prisma.anime.findFirst({
+      const row = await getPrisma().anime.findFirst({
         where: {
           OR: [
             ...(item.ani_id ? [{ aniId: item.ani_id }] : []),
@@ -98,7 +98,7 @@ async function syncAnimeFromAnikoto(anikotoId: number) {
 
   // Create-or-update the anime first, then upsert episodes by (animeId, number)
   // — Prisma cannot upsert nested children against a not-yet-known parent id.
-  const anime = await prisma.anime.upsert({
+  const anime = await getPrisma().anime.upsert({
     where: { anikotoId: brief.id.toString() },
     create: {
       title: normalized.title,
@@ -154,7 +154,7 @@ async function syncAnimeFromAnikoto(anikotoId: number) {
   });
 
   for (const ep of episodeData) {
-    await prisma.episode.upsert({
+    await getPrisma().episode.upsert({
       where: { animeId_number: { animeId: anime.id, number: ep.number } },
       create: { ...ep, animeId: anime.id },
       update: {
@@ -166,7 +166,7 @@ async function syncAnimeFromAnikoto(anikotoId: number) {
     });
   }
 
-  return prisma.anime.findUnique({
+  return getPrisma().anime.findUnique({
     where: { id: anime.id },
     include: {
       genres: true,
@@ -210,7 +210,7 @@ router.get('/recent', async (req: Request, res: Response) => {
     // slugs without a manual sync. Failures here never break the listing.
     try {
       for (const brief of data.data) {
-        await prisma.anime.upsert({
+        await getPrisma().anime.upsert({
           where: { anikotoId: String(brief.id) },
           create: {
             title: brief.title,
@@ -282,7 +282,7 @@ router.get('/search', async (req: Request, res: Response) => {
     };
 
     const [internalResults, total] = await Promise.all([
-      prisma.anime.findMany({
+      getPrisma().anime.findMany({
         where,
         include: {
           genres: true,
@@ -291,7 +291,7 @@ router.get('/search', async (req: Request, res: Response) => {
         skip: (page - 1) * perPage,
         take: perPage,
       }),
-      prisma.anime.count({ where }),
+      getPrisma().anime.count({ where }),
     ]);
 
     // AniList enrichment is optional by design: failures degrade to [] silently.
@@ -361,7 +361,7 @@ router.get('/popular', async (req: Request, res: Response) => {
     // `score` is a String column ("8.75"), so sort numerically in memory over
     // the scored subset (personal-scale catalogue; bounded by MAX_SCORED).
     const MAX_SCORED = 500;
-    const scored = await prisma.anime.findMany({
+    const scored = await getPrisma().anime.findMany({
       where: { score: { not: null } },
       include: {
         genres: true,
@@ -407,7 +407,7 @@ router.get('/slug/:slug', async (req: Request, res: Response) => {
       episodes: { orderBy: { number: 'asc' as const } },
     };
 
-    let anime = await prisma.anime.findUnique({
+    let anime = await getPrisma().anime.findUnique({
       where: { slug: req.params.slug },
       include: includeAll,
     });
@@ -446,7 +446,7 @@ router.post('/sync/:anikotoId', authMiddleware, async (req: Request, res: Respon
       return;
     }
 
-    const existing = await prisma.anime.findUnique({
+    const existing = await getPrisma().anime.findUnique({
       where: { anikotoId: String(anikotoId) },
     });
 
@@ -518,7 +518,7 @@ router.post('/sync-batch', authMiddleware, async (req: Request, res: Response) =
 // ---------------------------------------------------------------------------
 router.get('/:id', async (req: Request, res: Response) => {
   try {
-    const anime = await prisma.anime.findUnique({
+    const anime = await getPrisma().anime.findUnique({
       where: { id: req.params.id },
       include: {
         genres: true,

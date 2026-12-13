@@ -1,9 +1,8 @@
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { getPrisma } from '../services/prisma';
 import { authMiddleware } from '../middleware/auth';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Apply auth middleware
 router.use(authMiddleware);
@@ -14,7 +13,7 @@ router.get('/anime/:animeId', async (req: Request, res: Response) => {
     const animeId = req.params.animeId;
 
     // Get all progress entries for this anime
-    const progress = await prisma.userProgress.findMany({
+    const progress = await getPrisma().userProgress.findMany({
       where: {
         userId: req.userId!,
         animeId,
@@ -72,7 +71,7 @@ router.patch('/update', async (req: Request, res: Response) => {
     }
 
     // Upsert progress entry
-    const progress = await prisma.userProgress.upsert({
+    const progress = await getPrisma().userProgress.upsert({
       where: {
         userId_episodeId: {
           userId: req.userId!,
@@ -121,7 +120,7 @@ router.post('/complete', async (req: Request, res: Response) => {
 
     // Derive anime/episode numbering from the episode row itself so the
     // progress entry can never be created with empty or wrong foreign keys.
-    const episode = await prisma.episode.findUnique({ where: { id: episodeId } });
+    const episode = await getPrisma().episode.findUnique({ where: { id: episodeId } });
     if (!episode) {
       res.status(404).json({ error: 'Episode not found' });
       return;
@@ -132,7 +131,7 @@ router.post('/complete', async (req: Request, res: Response) => {
     }
 
     // Mark as completed
-    await prisma.userProgress.upsert({
+    await getPrisma().userProgress.upsert({
       where: {
         userId_episodeId: {
           userId: req.userId!,
@@ -163,7 +162,7 @@ router.post('/complete', async (req: Request, res: Response) => {
 // watched episode and its position (not the global max across episodes).
 router.get('/continue-watching', async (req: Request, res: Response) => {
   try {
-    const rows = await prisma.userProgress.findMany({
+    const rows = await getPrisma().userProgress.findMany({
       where: {
         userId: req.userId!,
       },
@@ -203,7 +202,7 @@ router.get('/continue-watching', async (req: Request, res: Response) => {
 // Get watch history
 router.get('/history', async (req: Request, res: Response) => {
   try {
-    const history = await prisma.watchHistory.findMany({
+    const history = await getPrisma().watchHistory.findMany({
       where: {
         userId: req.userId!,
       },
@@ -243,7 +242,7 @@ router.post('/history/add', async (req: Request, res: Response) => {
       return;
     }
 
-    const entry = await prisma.watchHistory.upsert({
+    const entry = await getPrisma().watchHistory.upsert({
       where: {
         userId_animeId: {
           userId: req.userId!,

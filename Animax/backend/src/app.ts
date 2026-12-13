@@ -5,6 +5,7 @@ import animeRoutes from './routes/anime';
 import authRoutes from './routes/auth';
 import watchlistRoutes from './routes/watchlist';
 import progressRoutes from './routes/progress';
+import { checkDb } from './services/prisma';
 
 const app = express();
 
@@ -25,14 +26,31 @@ if (config.nodeEnv === 'development') {
 }
 
 // Health checks (kept at both paths: /api/health is the public one through the
-// Vercel rewrite; /health is convenient for local dev and container probes)
-const healthHandler = (_req: express.Request, res: express.Response) => {
-  res.json({
-    status: 'ok',
+// Vercel rewrite; /health is convenient for local dev and container probes).
+// Self-diagnosing: reports DB reachability and env presence (never values) so a
+// broken deployment explains itself in the response body.
+const redact = (msg: string): string => msg.replace(/\/\/[^@/\s]*@/g, '//***@');
+const healthHandler = async (_req: express.Request, res: express.Response) => {
+  const base = {
     service: 'Animax API',
     environment: config.nodeEnv,
     timestamp: new Date().toISOString(),
-  });
+    env: {
+      jwtSecret: Boolean(process.env.JWT_SECRET),
+      databaseUrl: Boolean(process.env.DATABASE_URL),
+    },
+  };
+  try {
+    await checkDb();
+    res.json({ status: 'ok', db: 'ok', ...base });
+  } catch (err) {
+    res.status(503).json({
+      status: 'degraded',
+      db: 'error',
+      dbError: redact(err instanceof Error ? err.message : String(err)),
+      ...base,
+    });
+  }
 };
 app.get('/api/health', healthHandler);
 app.get('/health', healthHandler);

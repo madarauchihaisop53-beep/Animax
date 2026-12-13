@@ -1,9 +1,8 @@
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { getPrisma } from '../services/prisma';
 import { authMiddleware } from '../middleware/auth';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 interface WatchlistEntryRow {
   id: string;
@@ -18,7 +17,7 @@ router.use(authMiddleware);
 // Get user's watchlist
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const watchlist = await prisma.watchlistEntry.findMany({
+    const watchlist = await getPrisma().watchlistEntry.findMany({
       where: {
         userId: req.userId!,
       },
@@ -54,7 +53,7 @@ router.post('/add/:animeId', async (req: Request, res: Response) => {
     const animeId = req.params.animeId;
 
     // Check if anime exists
-    const anime = await prisma.anime.findUnique({
+    const anime = await getPrisma().anime.findUnique({
       where: { id: animeId },
     });
 
@@ -64,7 +63,7 @@ router.post('/add/:animeId', async (req: Request, res: Response) => {
     }
 
     // Check if already in watchlist
-    const existing = await prisma.watchlistEntry.findUnique({
+    const existing = await getPrisma().watchlistEntry.findUnique({
       where: {
         userId_animeId: {
           userId: req.userId!,
@@ -78,7 +77,7 @@ router.post('/add/:animeId', async (req: Request, res: Response) => {
       return;
     }
 
-    const entry = await prisma.watchlistEntry.create({
+    const entry = await getPrisma().watchlistEntry.create({
       data: {
         userId: req.userId!,
         animeId,
@@ -107,7 +106,7 @@ router.delete('/remove/:animeId', async (req: Request, res: Response) => {
   try {
     const animeId = req.params.animeId;
 
-    const entry = await prisma.watchlistEntry.findUnique({
+    const entry = await getPrisma().watchlistEntry.findUnique({
       where: {
         userId_animeId: {
           userId: req.userId!,
@@ -121,7 +120,7 @@ router.delete('/remove/:animeId', async (req: Request, res: Response) => {
       return;
     }
 
-    await prisma.watchlistEntry.delete({
+    await getPrisma().watchlistEntry.delete({
       where: { id: entry.id },
     });
 
@@ -137,7 +136,7 @@ router.get('/check/:animeId', async (req: Request, res: Response) => {
   try {
     const animeId = req.params.animeId;
 
-    const entry = await prisma.watchlistEntry.findUnique({
+    const entry = await getPrisma().watchlistEntry.findUnique({
       where: {
         userId_animeId: {
           userId: req.userId!,

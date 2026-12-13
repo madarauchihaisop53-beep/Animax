@@ -1,13 +1,12 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { PrismaClient } from '@prisma/client';
+import { getPrisma } from '../services/prisma';
 import { config } from '../config';
 import { authMiddleware } from '../middleware/auth';
 import { rateLimit } from '../middleware/rateLimit';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Brute-force protection on credential endpoints
 const authLimiter = rateLimit(config.rateLimitMax, config.rateLimitWindowMs, 'auth');
@@ -41,14 +40,14 @@ router.post('/register', authLimiter, async (req: Request, res: Response) => {
       return;
     }
 
-    const existing = await prisma.user.findUnique({ where: { email } });
+    const existing = await getPrisma().user.findUnique({ where: { email } });
     if (existing) {
       res.status(409).json({ error: 'Email already registered' });
       return;
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const user = await prisma.user.create({
+    const user = await getPrisma().user.create({
       data: { email, passwordHash, name: name || null },
       select: { id: true, email: true, name: true, createdAt: true },
     });
@@ -70,7 +69,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
       return;
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await getPrisma().user.findUnique({ where: { email } });
     if (!user) {
       res.status(401).json({ error: 'Invalid credentials' });
       return;
@@ -102,7 +101,7 @@ router.post('/login', authLimiter, async (req: Request, res: Response) => {
 // Get current user
 router.get('/me', authMiddleware, async (req: Request, res: Response) => {
   try {
-    const user = await prisma.user.findUnique({
+    const user = await getPrisma().user.findUnique({
       where: { id: req.userId! },
       select: {
         id: true,
@@ -140,7 +139,7 @@ router.put('/profile', authMiddleware, async (req: Request, res: Response) => {
       return;
     }
 
-    const user = await prisma.user.update({
+    const user = await getPrisma().user.update({
       where: { id: req.userId! },
       data: {
         name: name === undefined ? undefined : name || null,
@@ -177,7 +176,7 @@ router.post('/change-password', authLimiter, authMiddleware, async (req: Request
       return;
     }
 
-    const user = await prisma.user.findUnique({ where: { id: req.userId! } });
+    const user = await getPrisma().user.findUnique({ where: { id: req.userId! } });
     if (!user) {
       res.status(404).json({ error: 'User not found' });
       return;
@@ -190,7 +189,7 @@ router.post('/change-password', authLimiter, authMiddleware, async (req: Request
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+    await getPrisma().user.update({ where: { id: user.id }, data: { passwordHash } });
 
     res.json({ ok: true, message: 'Password updated' });
   } catch (error) {
