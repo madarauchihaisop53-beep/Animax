@@ -48,6 +48,16 @@ export function WatchShell(props: WatchShellProps) {
   const router = useRouter();
   const [settings, updateSettings] = usePlayerSettings();
   const [drawer, setDrawer] = useState<"episodes" | "settings" | null>(null);
+  const [cellularNotice, setCellularNotice] = useState(false);
+  useEffect(() => {
+    try {
+      const c = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+      const cellular = c && (c.saveData || ["slow-2g", "2g", "3g", "4g"].includes(c.effectiveType ?? ""));
+      if (cellular && !window.localStorage.getItem("animax:hd-notice-dismissed")) setCellularNotice(true);
+    } catch {
+      // ignore
+    }
+  }, []);
   useFullscreenOrientation();
   const playerRef = useRef<HTMLDivElement>(null);
   const playerReloadRef = useRef<(() => void) | null>(null);
@@ -215,6 +225,27 @@ export function WatchShell(props: WatchShellProps) {
         )}
       </div>
 
+      {cellularNotice && (
+        <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-star/35 bg-star/[0.07] px-4 py-3 text-xs font-semibold text-star">
+          <span aria-hidden className="mt-0.5">📶</span>
+          <span className="flex-1 leading-snug">
+            Heads-up: this stream is provider-served <strong>1080p HD</strong>. On mobile
+            data it can pause to buffer on weaker signal — Wi-Fi gives the smoothest
+            playback.
+          </span>
+          <button
+            data-tv-focus
+            aria-label="Dismiss"
+            onClick={() => {
+              setCellularNotice(false);
+              try { window.localStorage.setItem("animax:hd-notice-dismissed", "1"); } catch {}
+            }}
+            className="shrink-0 rounded-full border border-star/40 px-2.5 py-0.5 text-[11px] font-bold text-star hover:bg-star hover:text-black"
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {resumeHint && <p className="mt-3 text-xs text-muted">{resumeHint}</p>}
 
       {/* Controls */}

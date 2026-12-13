@@ -187,8 +187,8 @@ export function MegaPlayPlayer({
       {slowHint && !failed && (
         <div className="absolute left-4 top-4 z-10 flex max-w-[340px] items-start gap-2 rounded-2xl border border-star/40 bg-black/85 px-4 py-2.5 text-xs font-semibold text-star backdrop-blur">
           <span className="flex-1 leading-snug">
-            Buffering a lot? Tap the player, open its settings (gear) and pick a
-            lower quality — it loads much faster on slow connections.
+            Your connection is struggling with this HD stream. Wi-Fi or stronger
+            signal will stop the pauses — this provider serves 1080p only.
           </span>
           <button
             data-tv-focus
