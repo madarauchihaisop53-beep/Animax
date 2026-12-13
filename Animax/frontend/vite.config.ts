@@ -16,4 +16,15 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    port: 3000,
+    // Allow the sandbox preview hosts (…e2b.app) — local preview server only.
+    allowedHosts: ['.e2b.app', 'localhost'],
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+      },
+    },
+  },
 });
