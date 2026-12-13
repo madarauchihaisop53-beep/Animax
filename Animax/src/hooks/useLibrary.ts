@@ -1,30 +1,38 @@
-"use client";
-
 /**
- * React bindings for the localStorage library (watchlist + playback progress).
- * Uses `useSyncExternalStore` so components stay in sync across tabs/components
- * without effects or hydration mismatches.
+ * React hooks over the localStorage library (useSyncExternalStore-based,
+ * so every consumer re-renders on library changes from any tab).
  */
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+"use client";
+
+import { useCallback, useSyncExternalStore } from "react";
 import {
   LIBRARY_CHANGED_EVENT,
-  WatchlistItem,
-  ProgressEntry,
-  PlayerSettings,
-  getRawWatchlist,
-  getRawProgress,
-  getRawSettings,
-  getRawActive,
-  toggleWatchlist as toggleWatchlistStorage,
-  progressKey,
-  getPlayerSettings,
-  savePlayerSettings,
+  type LibraryMediaType,
+  type PlayerSettings,
+  type ProgressEntry,
+  type ProgressRef,
+  type WatchlistItem,
+  addToWatchlist,
   computeContinueWatching,
+  getPlayerSettings,
+  getPrivacyShield,
+  getProgressFor,
+  getRawProgress,
+  getRawSettingsSnapshot,
+  getRawPrivacySnapshot,
+  getRawWatchlistSnapshot,
+  getRecents,
+  getWatchlist,
+  progressKey,
+  savePlayerSettings,
+  saveProgress,
+  removeFromWatchlist,
+  setPrivacyShield,
+  watchlistKey,
 } from "@/lib/storage";
-import type { AnimeMediaRef } from "@/lib/storage";
 
-function subscribeLibrary(onStoreChange: () => void): () => void {
+function subscribe(onStoreChange: () => void): () => void {
   window.addEventListener(LIBRARY_CHANGED_EVENT, onStoreChange);
   window.addEventListener("storage", onStoreChange);
   return () => {
@@ -33,139 +41,64 @@ function subscribeLibrary(onStoreChange: () => void): () => void {
   };
 }
 
-const emptyList: WatchlistItem[] = [];
-const emptyProgress: Record<string, ProgressEntry> = {};
-const noEntry: ProgressEntry | null = null;
-
-function useStoredRaw(reader: () => string): string {
-  return useSyncExternalStore(subscribeLibrary, reader, () => "");
-}
-
-function parseWatchlist(raw: string): WatchlistItem[] {
-  if (!raw) return emptyList;
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : emptyList;
-  } catch {
-    return emptyList;
-  }
-}
-
-function parseProgress(raw: string): Record<string, ProgressEntry> {
-  if (!raw) return emptyProgress;
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, ProgressEntry>)
-      : emptyProgress;
-  } catch {
-    return emptyProgress;
-  }
-}
-
-function byRecencyDesc(a: ProgressEntry, b: ProgressEntry): number {
-  return b.updatedAt - a.updatedAt;
-}
+const EMPTY = "";
 
 export function useWatchlist(): WatchlistItem[] {
-  const raw = useStoredRaw(getRawWatchlist);
-  return useMemo(() => parseWatchlist(raw), [raw]);
+  const raw = useSyncExternalStore(subscribe, getRawWatchlistSnapshot, () => EMPTY);
+  void raw; // resubscribe trigger
+  return getWatchlist();
 }
 
-export function useIsInWatchlist(id: number): [boolean, () => void] {
-  const list = useWatchlist();
-  const inList = useMemo(() => list.some((i) => i.id === id), [list, id]);
-  const toggle = useCallback(() => {
-    toggleWatchlistStorage({
-      id,
-      mediaType: "anime",
-      title: "",
-      posterPath: null,
-      backdropPath: null,
-      voteAverage: 0,
-    });
-  }, [id]);
-  return [inList, toggle];
+export function useIsInWatchlist(item: { id: number; mediaType: LibraryMediaType }): boolean {
+  useSyncExternalStore(subscribe, getRawWatchlistSnapshot, () => EMPTY);
+  return getWatchlist().some((w) => watchlistKey(w) === watchlistKey(item));
 }
 
-/** Toggle with full metadata so library pages can render rich cards. */
 export function useWatchlistToggle(item: WatchlistItem | null) {
-  const list = useWatchlist();
-  const inList = useMemo(
-    () => (item ? list.some((i) => i.id === item.id) : false),
-    [list, item],
-  );
+  const present = useIsInWatchlist(item ?? { id: -1, mediaType: "tv" });
   const toggle = useCallback(() => {
     if (!item) return;
-    toggleWatchlistStorage(item);
-  }, [item]);
-  return { inList, toggle, enabled: !!item };
-}
-
-function useProgressMap(): Record<string, ProgressEntry> {
-  const raw = useStoredRaw(getRawProgress);
-  return useMemo(() => parseProgress(raw), [raw]);
-}
-
-function parseActive(raw: string): Record<string, string> {
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, string>)
-      : {};
-  } catch {
-    return {};
-  }
+    if (present) removeFromWatchlist(item);
+    else addToWatchlist(item);
+  }, [item, present]);
+  return { inList: present, toggle, enabled: !!item };
 }
 
 export function useContinueWatching(): ProgressEntry[] {
-  const rawProgress = useStoredRaw(getRawProgress);
-  const rawActive = useStoredRaw(getRawActive);
-  return useMemo(
-    () => computeContinueWatching(parseProgress(rawProgress), parseActive(rawActive)),
-    [rawProgress, rawActive],
-  );
+  useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
+  return computeContinueWatching();
 }
 
 export function useRecentlyWatched(): ProgressEntry[] {
-  const map = useProgressMap();
-  return useMemo(
-    () => Object.values(map).filter((e) => e && (e.percent > 0 || e.ended)).sort(byRecencyDesc),
-    [map],
-  );
+  useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
+  return getRecents();
 }
 
-export function useProgressFor(ref: AnimeMediaRef | null): ProgressEntry | null {
-  const map = useProgressMap();
-  return useMemo(() => (ref ? (map[progressKey(ref)] ?? noEntry) : noEntry), [map, ref]);
+export function useProgressFor(ref: ProgressRef | null): ProgressEntry | null {
+  useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
+  return ref ? getProgressFor(ref) : null;
 }
 
-/** Latest recorded progress for a series (any episode) — drives the Resume button. */
-export function useLatestForSeries(id: number): ProgressEntry | null {
-  const map = useProgressMap();
-  return useMemo(
-    () =>
-      Object.values(map)
-        .filter((e) => e && e.id === id)
-        .sort(byRecencyDesc)[0] ?? noEntry,
-    [map, id],
-  );
+/** Most recently watched episode of a show (any season). */
+export function useLatestForSeries(mediaType: LibraryMediaType, id: number): ProgressEntry | null {
+  useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
+  const entries = getRecents(200).filter((e) => e.id === id && e.mediaType === mediaType);
+  return entries[0] ?? null;
 }
 
 export function usePlayerSettings(): [PlayerSettings, (patch: Partial<PlayerSettings>) => void] {
-  const raw = useStoredRaw(getRawSettings);
-  const settings = useMemo(() => {
-    const base = getPlayerSettings();
-    if (!raw) return base;
-    try {
-      return { ...base, ...(JSON.parse(raw) as Partial<PlayerSettings>) };
-    } catch {
-      return base;
-    }
-  }, [raw]);
+  useSyncExternalStore(subscribe, getRawSettingsSnapshot, () => EMPTY);
+  const settings = getPlayerSettings();
   const update = useCallback((patch: Partial<PlayerSettings>) => {
-    savePlayerSettings(patch);
+    savePlayerSettings({ ...getPlayerSettings(), ...patch });
   }, []);
   return [settings, update];
 }
+
+export function usePrivacyShield(): [boolean, (on: boolean) => void] {
+  useSyncExternalStore(subscribe, getRawPrivacySnapshot, () => EMPTY);
+  const set = useCallback((on: boolean) => setPrivacyShield(on), []);
+  return [getPrivacyShield(), set];
+}
+
+export { saveProgress };

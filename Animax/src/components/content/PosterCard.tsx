@@ -5,7 +5,7 @@ import { formatRating, formatYear } from "@/lib/format";
 
 export interface PosterCardItem {
   id: number;
-  mediaType: "anime";
+  mediaType: "tv" | "movie";
   title: string;
   posterPath: string | null;
   voteAverage: number;

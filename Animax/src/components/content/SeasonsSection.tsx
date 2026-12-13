@@ -1,42 +1,35 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { AnikotoEpisode } from "@/lib/anikoto";
+import type { TmdbSeasonDetails, TmdbSeasonSummary } from "@/lib/tmdb";
 import { EpisodeList } from "@/components/player/EpisodeList";
 
-/** Episode browser on the series details page (Anikoto has a flat episode list). */
-export function EpisodesSection({
-  seriesId,
-  episodes,
+/** Season & episode browser on the TV show details page. */
+export function SeasonsSection({
+  tvId,
+  seasons,
+  currentSeason,
   currentEpisode,
-  title = "Episodes",
-  context,
+  seasonData,
 }: {
-  seriesId: number;
-  episodes: AnikotoEpisode[];
+  tvId: number;
+  seasons: TmdbSeasonSummary[];
+  currentSeason: number;
   currentEpisode?: number;
-  title?: string;
-  /** Extra header context, e.g. "Season 2". */
-  context?: string;
+  seasonData?: TmdbSeasonDetails | null;
 }) {
   const router = useRouter();
   return (
     <section className="mt-10">
-      <div className="mb-4 flex items-baseline gap-3">
-        <h2 className="text-display text-3xl text-white">{title}</h2>
-        {context && <span className="text-sm font-semibold text-accent">{context}</span>}
-        {episodes.length > 0 && (
-          <span className="text-sm font-semibold text-zinc-400">
-            {episodes.length} episode{episodes.length === 1 ? "" : "s"}
-          </span>
-        )}
-      </div>
+      <h2 className="mb-4 text-display text-3xl text-white">Seasons & Episodes</h2>
       <div className="max-w-4xl">
         <EpisodeList
-          seriesId={seriesId}
-          episodes={episodes}
+          tvId={tvId}
+          seasons={seasons}
+          currentSeason={currentSeason}
           currentEpisode={currentEpisode}
-          onPlay={(episode) => router.push(`/watch/${seriesId}/${episode}`)}
+          seasonData={seasonData}
+          onPlay={(season, episode) => router.push(`/watch/tv/${tvId}/${season}/${episode}`)}
         />
       </div>
     </section>

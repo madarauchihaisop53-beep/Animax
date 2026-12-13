@@ -1,10 +1,8 @@
-/**
- * Anikoto artwork helpers — safe for client and server code.
- * Anikoto serves absolute URLs (posters on cdn.anipixcdn.co, banners via
- * AniList CDN), so "sizes" only feed Next/Image width hints.
- */
+/** TMDb image CDN helpers — safe for client and server code. */
 
-export type ImageSize =
+export const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
+
+export type TmdbImageSize =
   | "w92"
   | "w154"
   | "w185"
@@ -15,7 +13,7 @@ export type ImageSize =
   | "w1280"
   | "original";
 
-/** Returns the artwork URL unchanged; null/empty → null. */
-export function imageUrl(path: string | null | undefined, _size?: ImageSize): string | null {
-  return path && path.trim() !== "" ? path : null;
+export function imageUrl(path: string | null | undefined, size: TmdbImageSize): string | null {
+  if (!path) return null;
+  return `${TMDB_IMAGE_BASE}/${size}${path}`;
 }

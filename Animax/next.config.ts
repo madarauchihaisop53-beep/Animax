@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "cdn.anipixcdn.co",
+        hostname: "image.tmdb.org",
         pathname: "/**",
       },
       {

@@ -1,39 +1,52 @@
-/**
- * Genre helpers — Anikoto attaches genre names per row (`terms_by_type.genre`),
- * so genres are aggregated from the visible catalogue instead of a static ID
- * table. Safe for client and server code.
- */
+/** TMDB genre helpers (client-safe). */
 
-import type { AnikotoTerms } from "./anikoto";
+import type { TmdbListResult } from "./tmdb";
 
 export interface Genre {
+  id: number;
   name: string;
-  count?: number;
 }
 
-export function rowGenres(terms?: AnikotoTerms): string[] {
-  return terms?.genre?.filter((g): g is string => !!g) ?? [];
+/** TV + movie genres merged (anime lives in both). */
+export const GENRES: Genre[] = [
+  { id: 16, name: "Animation" },
+  { id: 10759, name: "Action & Adventure" },
+  { id: 28, name: "Action" },
+  { id: 12, name: "Adventure" },
+  { id: 35, name: "Comedy" },
+  { id: 80, name: "Crime" },
+  { id: 99, name: "Documentary" },
+  { id: 18, name: "Drama" },
+  { id: 10751, name: "Family" },
+  { id: 14, name: "Fantasy" },
+  { id: 36, name: "History" },
+  { id: 27, name: "Horror" },
+  { id: 10762, name: "Kids" },
+  { id: 9648, name: "Mystery" },
+  { id: 10749, name: "Romance" },
+  { id: 878, name: "Sci-Fi & Fantasy" },
+  { id: 53, name: "Thriller" },
+  { id: 10752, name: "War" },
+  { id: 37, name: "Western" },
+];
+
+const GENRE_NAMES = new Map(GENRES.map((g) => [g.id, g.name]));
+
+export function genreName(id: number): string {
+  return GENRE_NAMES.get(id) ?? "";
 }
 
-/** Aggregate genre counts across rows, most frequent first. */
-export function collectGenres(rows: { terms_by_type?: AnikotoTerms }[]): Genre[] {
-  const counts = new Map<string, number>();
+export function genreNames(ids: number[] | undefined): string[] {
+  return (ids ?? []).map(genreName).filter(Boolean);
+}
+
+/** Genre set across a pooled row list (for chips). */
+export function collectGenres(rows: TmdbListResult[]): Genre[] {
+  const seen = new Map<number, number>();
   for (const r of rows) {
-    for (const g of rowGenres(r.terms_by_type)) {
-      counts.set(g, (counts.get(g) ?? 0) + 1);
+    for (const id of r.genre_ids ?? []) {
+      seen.set(id, (seen.get(id) ?? 0) + 1);
     }
   }
-  return [...counts.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name));
+  return GENRES.filter((g) => seen.has(g.id));
 }
-
-/** Client-side sort options for browse grids (the catalogue exposes no sort). */
-export const SORT_OPTIONS = [
-  { value: "updated", label: "Recently updated" },
-  { value: "score", label: "Highest rated" },
-  { value: "year", label: "Newest first" },
-  { value: "title", label: "A–Z" },
-] as const;
-
-export type SortValue = (typeof SORT_OPTIONS)[number]["value"];

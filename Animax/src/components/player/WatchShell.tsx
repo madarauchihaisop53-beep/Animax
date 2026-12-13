@@ -1,91 +1,91 @@
 "use client";
 
 /**
- * Watch page shell: MegaPlay player + TV-friendly controls.
- * Used by /watch/[id]/[episode].
- *
- * Progress is recorded ONLY from the player's real postMessage events
- * (time / watching-log / complete), throttled to one write per few seconds.
+ * Persistent watch shell: player + episode navigation + settings, driven by
+ * TMDb episode data and MegaPlay playback. The shell itself is hosted by
+ * WatchSurface (layout-level) so the live player survives episode changes.
  */
 
-import Image from "next/image";
-import { useMemo, useRef, useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { AnikotoEpisode } from "@/lib/anikoto";
-import { imageUrl } from "@/lib/images";
-import { episodeLabel, formatClock } from "@/lib/format";
-import { usePlayerSettings, useProgressFor } from "@/hooks/useLibrary";
-import { useFullscreenOrientation } from "@/hooks/useFullscreenOrientation";
-import { registerBackHandler } from "@/lib/back";
-import { saveProgress } from "@/lib/storage";
 import { MegaPlayPlayer, type PlaybackSnapshot } from "./MegaPlayPlayer";
 import { PlayerSettingsPanel } from "./PlayerSettings";
 import { EpisodeList } from "./EpisodeList";
 import { WatchlistButton } from "@/components/content/WatchlistButton";
-import type { WatchlistItem } from "@/lib/storage";
+import { usePlayerSettings, useProgressFor } from "@/hooks/useLibrary";
+import { saveProgress } from "@/lib/storage";
+import type { LibraryMediaType, ProgressEntry, WatchlistItem } from "@/lib/storage";
+import type { TmdbSeasonDetails, TmdbSeasonSummary } from "@/lib/tmdb";
+import { episodeLabel, formatClock } from "@/lib/format";
+import { registerBackHandler } from "@/lib/back";
+import { useFullscreenOrientation } from "@/hooks/useFullscreenOrientation";
 
-export interface SeriesContext {
-  seriesId: number;
-  episodes: AnikotoEpisode[];
-  currentEpisode: number;
+export interface WatchStream {
+  embedId: string;
+  sub: boolean;
+  dub: boolean;
 }
 
 export interface WatchShellProps {
-  /** Episode label override, e.g. "S2 E45" when the entry is a known season. */
-  episodeTag?: string;
-  media: { id: number; episode: number };
+  media: { id: number; mediaType: LibraryMediaType; season?: number; episode?: number };
   title: string;
   subtitle?: string;
   overview?: string;
-  posterPath?: string | null;
-  backdropPath?: string | null;
+  posterPath: string | null;
+  backdropPath: string | null;
   detailsHref: string;
-  series?: SeriesContext;
-  watchlistItem?: WatchlistItem;
+  watchlistItem: WatchlistItem | null;
+  /** TV only. */
+  seasons?: TmdbSeasonSummary[];
+  seasonData?: TmdbSeasonDetails | null;
+  /** Resolved MegaPlay stream for the current episode (null = not in catalog). */
+  stream: WatchStream | null;
 }
 
 export function WatchShell(props: WatchShellProps) {
-  const { episodeTag, media, title, subtitle, overview, posterPath, backdropPath, detailsHref, series } = props;
+  const { media, title, subtitle, overview, posterPath, backdropPath, detailsHref, watchlistItem, seasons, seasonData, stream } = props;
   const router = useRouter();
   const [settings, updateSettings] = usePlayerSettings();
   const [drawer, setDrawer] = useState<"episodes" | "settings" | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const lastNavRef = useRef<string>("");
-  const lastSaveRef = useRef<number>(0);
-
-  const priorProgress = useProgressFor({ id: media.id, episode: media.episode });
-
-  // Mobile: fullscreen → landscape, exit/navigate away → portrait.
   useFullscreenOrientation();
+  const playerRef = useRef<HTMLDivElement>(null);
+  const toggleFullscreen = useCallback(() => {
+    const el = playerRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else el.requestFullscreen?.().catch(() => {});
+  }, []);
+  const lastNavRef = useRef<string | null>(null);
 
-  // Drawers intercept Back/Esc before browser history.
-  useEffect(() => {
-    return registerBackHandler(() => {
-      if (drawer) {
-        setDrawer(null);
-        return true;
-      }
-      return false;
-    });
-  }, [drawer]);
+  const isTv = media.mediaType === "tv" && media.episode != null;
+  const season = media.season ?? 1;
+  const episode = media.episode;
 
-  const sortedEpisodes = useMemo(
-    () => (series ? [...series.episodes].sort((a, b) => a.number - b.number) : []),
-    [series],
+  const priorProgress: ProgressEntry | null = useProgressFor(
+    isTv
+      ? { id: media.id, mediaType: "tv", season, episode: episode! }
+      : { id: media.id, mediaType: "movie" },
   );
 
-  const nav = useMemo(() => {
-    if (!series) return { prev: null, next: null };
-    const idx = sortedEpisodes.findIndex((e) => e.number === series.currentEpisode);
-    return {
-      prev: idx > 0 ? sortedEpisodes[idx - 1].number : null,
-      next: idx >= 0 && idx < sortedEpisodes.length - 1 ? sortedEpisodes[idx + 1].number : null,
-    };
-  }, [series, sortedEpisodes]);
+  // Flat episode list of the current season for prev/next.
+  const episodes = useMemo(() => seasonData?.episodes ?? [], [seasonData]);
+  const idx = isTv ? episodes.findIndex((e) => e.episode_number === episode) : -1;
+  const prevEp = idx > 0 ? episodes[idx - 1] : null;
+  const nextEp = idx >= 0 && idx < episodes.length - 1 ? episodes[idx + 1] : null;
+
+  // Next episode across season boundary.
+  const crossNext = useMemo(() => {
+    if (!isTv || nextEp || !seasons) return null;
+    const playable = seasons.filter((s) => s.episode_count > 0 && s.season_number > 0).sort((a, b) => a.season_number - b.season_number);
+    const i = playable.findIndex((s) => s.season_number === season);
+    const ns = i >= 0 ? playable[i + 1] : null;
+    return ns ? { season: ns.season_number, episode: 1 } : null;
+  }, [isTv, nextEp, seasons, season]);
 
   const gotoEpisode = useCallback(
-    (episode: number, replace = false) => {
-      const target = `/watch/${media.id}/${episode}`;
+    (s: number, e: number, replace = false) => {
+      const target = `/watch/tv/${media.id}/${s}/${e}`;
       if (lastNavRef.current === target) return;
       lastNavRef.current = target;
       setDrawer(null);
@@ -96,19 +96,21 @@ export function WatchShell(props: WatchShellProps) {
   );
 
   // Real playback events → throttled localStorage progress.
+  const lastSaveRef = useRef(0);
   const handleProgress = useCallback(
     (snap: PlaybackSnapshot) => {
       const now = Date.now();
       if (now - lastSaveRef.current < 5000 && snap.percent < 98) return;
       lastSaveRef.current = now;
       saveProgress({
-        mediaType: "anime",
+        mediaType: media.mediaType,
         id: media.id,
-        episode: media.episode,
+        season: isTv ? season : undefined,
+        episode: isTv ? episode : undefined,
         title,
         episodeTitle: subtitle,
-        posterPath: posterPath ?? null,
-        backdropPath: backdropPath ?? null,
+        posterPath,
+        backdropPath,
         currentTime: snap.currentTime,
         duration: snap.duration,
         percent: snap.percent,
@@ -117,20 +119,21 @@ export function WatchShell(props: WatchShellProps) {
         updatedAt: now,
       });
     },
-    [media.id, media.episode, title, subtitle, posterPath, backdropPath],
+    [media.id, media.mediaType, isTv, season, episode, title, subtitle, posterPath, backdropPath],
   );
 
   const handleComplete = useCallback(() => {
     const now = Date.now();
     const last = priorProgress;
     saveProgress({
-      mediaType: "anime",
+      mediaType: media.mediaType,
       id: media.id,
-      episode: media.episode,
+      season: isTv ? season : undefined,
+      episode: isTv ? episode : undefined,
       title,
       episodeTitle: subtitle,
-      posterPath: posterPath ?? null,
-      backdropPath: backdropPath ?? null,
+      posterPath,
+      backdropPath,
       currentTime: last?.duration && last.duration > 0 ? last.duration : 0,
       duration: last?.duration ?? 0,
       percent: 100,
@@ -138,180 +141,172 @@ export function WatchShell(props: WatchShellProps) {
       ended: true,
       updatedAt: now,
     });
-    if (settings.autoplayNext && nav.next != null) {
-      gotoEpisode(nav.next, true);
+    if (settings.autoplayNext) {
+      if (nextEp) gotoEpisode(season, nextEp.episode_number, true);
+      else if (crossNext) gotoEpisode(crossNext.season, crossNext.episode, true);
     }
-  }, [media.id, media.episode, title, subtitle, posterPath, backdropPath, settings.autoplayNext, nav.next, gotoEpisode, priorProgress]);
+  }, [media.id, media.mediaType, isTv, season, episode, title, subtitle, posterPath, backdropPath, settings.autoplayNext, nextEp, crossNext, gotoEpisode, priorProgress]);
 
-  const toggleFullscreen = () => {
-    const el = containerRef.current;
-    if (!el) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.();
-    } else {
-      el.requestFullscreen?.().catch(() => {
-        /* browser/permissions may deny — the player keeps its own fullscreen control */
-      });
-    }
-  };
+  // Back closes drawers first, then leaves the player.
+  useEffect(() => {
+    return registerBackHandler(() => {
+      if (drawer) {
+        setDrawer(null);
+        return true;
+      }
+      return false;
+    });
+  }, [drawer]);
+
+  const resumeHint =
+    priorProgress && !priorProgress.ended && priorProgress.percent > 2 && priorProgress.percent < 95
+      ? `You stopped at ${formatClock(priorProgress.currentTime)} — playback starts from the beginning (the embed player has no seek).`
+      : null;
 
   return (
-    <div ref={containerRef} className="min-h-screen bg-ink">
+    <div className="mx-auto w-full max-w-[1800px] px-3 pb-10 pt-3 sm:px-6 lg:px-10">
       {/* Top bar */}
-      <div className="sticky top-0 z-40 bg-gradient-to-b from-black via-black/80 to-transparent">
-        <div className="mx-auto flex w-full max-w-[1800px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
-          <button
-            data-tv-focus
-            onClick={() => router.push(detailsHref)}
-            className="glass rounded-xl px-4 py-2.5 font-semibold text-white hover:bg-white/20"
-          >
-            ← Back
-          </button>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-bold text-white sm:text-2xl">
-              {title}
-              <span className="ml-2 text-accent">{episodeTag ?? episodeLabel(media.episode)}</span>
-            </h1>
-            {subtitle && <p className="truncate text-sm text-zinc-300">{subtitle}</p>}
-          </div>
-          {props.watchlistItem && <WatchlistButton item={props.watchlistItem} size="sm" />}
+      <div className="flex items-center gap-3 py-3">
+        <Link
+          href={detailsHref}
+          data-tv-focus
+          className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white hover:bg-white/16"
+        >
+          <span aria-hidden>←</span> Back
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-bold text-white sm:text-2xl">
+            {title}
+            {isTv && <span className="ml-2 text-accent">{episodeLabel(season, episode!)}</span>}
+          </h1>
+          {subtitle && <p className="truncate text-xs text-zinc-400 sm:text-sm">{subtitle}</p>}
         </div>
+        {watchlistItem && <WatchlistButton item={watchlistItem} />}
       </div>
 
       {/* Player */}
-      <div className="mx-auto w-full max-w-[1800px] px-2 sm:px-6 lg:px-10">
-        <MegaPlayPlayer
-          episode={
-            sortedEpisodes.find((e) => e.number === media.episode) ?? {
-              id: 0,
-              title: null,
-              jp_title: null,
-              number: media.episode,
-              episode_embed_id: "",
-              embed_url: {},
-              updated_at: null,
-            }
-          }
-          lang={settings.lang}
-          title={title}
-          episodeTitle={subtitle}
-          onProgress={handleProgress}
-          onComplete={handleComplete}
-        />
+      <div ref={playerRef} className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
+        {stream ? (
+          <MegaPlayPlayer
+            embedId={stream.embedId}
+            lang={settings.lang}
+            title={title}
+            episodeTitle={subtitle}
+            onProgress={handleProgress}
+            onComplete={handleComplete}
+          />
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+            <span className="text-5xl">🎞️</span>
+            <p className="text-lg font-semibold text-white">No stream for this episode yet</p>
+            <p className="max-w-md text-sm text-zinc-400">
+              The stream catalog doesn&apos;t list this episode yet. Try the dubbed version or check
+              back later.
+            </p>
+          </div>
+        )}
       </div>
+
+      {resumeHint && <p className="mt-3 text-xs text-zinc-500">{resumeHint}</p>}
 
       {/* Controls */}
-      <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-10">
-        <div className="mt-5 flex flex-wrap items-center gap-2.5">
-          {series && (
-            <>
-              <button
-                data-tv-focus
-                disabled={nav.prev == null}
-                onClick={() => nav.prev != null && gotoEpisode(nav.prev)}
-                className="glass rounded-xl px-5 py-3 font-semibold text-white hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                ◀ Previous episode
-              </button>
-              <button
-                data-tv-focus
-                disabled={nav.next == null}
-                onClick={() => nav.next != null && gotoEpisode(nav.next)}
-                className="rounded-xl bg-accent px-5 py-3 font-bold text-accent-ink hover:bg-[#ffd479] disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                Next episode ▶
-              </button>
-              <button
-                data-tv-focus
-                onClick={() => setDrawer(drawer === "episodes" ? null : "episodes")}
-                className="glass rounded-xl px-5 py-3 font-semibold text-white hover:bg-white/20"
-              >
-                ☰ Episodes
-              </button>
-            </>
-          )}
-          <button
-            data-tv-focus
-            onClick={toggleFullscreen}
-            className="glass rounded-xl px-5 py-3 font-semibold text-white hover:bg-white/20"
-          >
-            ⛶ Fullscreen
-          </button>
-          <button
-            data-tv-focus
-            onClick={() => setDrawer(drawer === "settings" ? null : "settings")}
-            className="glass rounded-xl px-5 py-3 font-semibold text-white hover:bg-white/20"
-          >
-            ⚙️ Player settings
-          </button>
-          {priorProgress && !priorProgress.ended && priorProgress.currentTime > 10 && (
-            <span className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-400">
-              You stopped at {formatClock(priorProgress.currentTime)} — the embedded player
-              starts from the beginning.
-            </span>
-          )}
-        </div>
-
-        {overview && (
-          <p className="mt-5 max-w-3xl text-sm leading-relaxed text-zinc-300 sm:text-base">{overview}</p>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {isTv && (
+          <>
+            <button
+              data-tv-focus
+              disabled={!prevEp}
+              onClick={() => prevEp && gotoEpisode(season, prevEp.episode_number)}
+              className="glass rounded-full px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/16 disabled:opacity-40"
+            >
+              <span aria-hidden>◀</span> Previous episode
+            </button>
+            <button
+              data-tv-focus
+              disabled={!nextEp && !crossNext}
+              onClick={() => {
+                if (nextEp) gotoEpisode(season, nextEp.episode_number);
+                else if (crossNext) gotoEpisode(crossNext.season, crossNext.episode);
+              }}
+              className={`rounded-full px-5 py-2.5 text-sm font-bold transition-colors disabled:opacity-40 ${
+                nextEp || crossNext
+                  ? "bg-accent-ink border border-accent/60 text-accent hover:bg-accent hover:text-accent-ink"
+                  : "glass text-white"
+              }`}
+            >
+              Next episode <span aria-hidden>▶</span>
+            </button>
+            <button
+              data-tv-focus
+              onClick={() => setDrawer(drawer === "episodes" ? null : "episodes")}
+              className="glass rounded-full px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/16"
+            >
+              <span aria-hidden>☰</span> Episodes
+            </button>
+          </>
         )}
-        <p className="mt-3 text-xs text-zinc-500">
-          Tip: press OK on the player for its own controls (quality, speed, subtitles).
-          Remote Back closes panels first, then leaves the player.
-        </p>
+        <button
+          data-tv-focus
+          onClick={toggleFullscreen}
+          className="glass rounded-full px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/16"
+        >
+          <span aria-hidden>⛶</span> Fullscreen
+        </button>
+        <button
+          data-tv-focus
+          onClick={() => setDrawer(drawer === "settings" ? null : "settings")}
+          className="glass rounded-full px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/16"
+        >
+          <span aria-hidden>⚙</span> Player settings
+        </button>
       </div>
 
-      {/* Drawer */}
-      {drawer && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <button
-            aria-label="Close panel"
-            onClick={() => setDrawer(null)}
-            className="absolute inset-0 bg-black/70"
-          />
-          <aside className="drawer-in relative flex h-full w-full max-w-[520px] flex-col overflow-y-auto border-l border-white/10 bg-ink-2/95 backdrop-blur-xl p-5">
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <h2 className="text-display text-3xl text-white">
-                {drawer === "episodes" ? "Episodes" : "Player settings"}
-              </h2>
-              <button
-                data-tv-focus
-                onClick={() => setDrawer(null)}
-                className="glass rounded-xl px-4 py-2.5 font-semibold text-white hover:bg-white/20"
-              >
-                ✕ Close
-              </button>
-            </div>
-
-            {drawer === "settings" ? (
-              <PlayerSettingsPanel settings={settings} onChange={updateSettings} />
-            ) : (
-              series && (
-                <EpisodeList
-                  seriesId={series.seriesId}
-                  episodes={series.episodes}
-                  currentEpisode={series.currentEpisode}
-                  onPlay={(ep) => gotoEpisode(ep)}
-                />
-              )
-            )}
-          </aside>
-        </div>
-      )}
-
-      {/* Subtle backdrop art on long pages */}
-      {backdropPath && (
-        <div className="pointer-events-none mt-10 h-40 w-full overflow-hidden opacity-20">
-          <Image
-            src={imageUrl(backdropPath, "w1280")!}
-            alt=""
-            width={1280}
-            height={400}
-            loading="lazy"
-            className="h-full w-full object-cover"
+      {/* Drawers */}
+      {drawer === "episodes" && isTv && (
+        <div className="glass-strong mt-4 rounded-2xl p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-bold text-white">Episodes</h2>
+            <button
+              data-tv-focus
+              onClick={() => setDrawer(null)}
+              className="rounded-full border border-white/12 px-4 py-1.5 text-sm font-semibold text-zinc-200 hover:bg-white/10"
+            >
+              Close
+            </button>
+          </div>
+          <EpisodeList
+            tvId={media.id}
+            seasons={seasons ?? []}
+            currentSeason={season}
+            currentEpisode={episode}
+            seasonData={seasonData}
+            onPlay={(s, e) => gotoEpisode(s, e)}
           />
         </div>
       )}
+      {drawer === "settings" && (
+        <div className="glass-strong mt-4 rounded-2xl p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-bold text-white">Player settings</h2>
+            <button
+              data-tv-focus
+              onClick={() => setDrawer(null)}
+              className="rounded-full border border-white/12 px-4 py-1.5 text-sm font-semibold text-zinc-200 hover:bg-white/10"
+            >
+              Close
+            </button>
+          </div>
+          <PlayerSettingsPanel settings={settings} onChange={updateSettings} />
+        </div>
+      )}
+
+      {overview && (
+        <p className="mt-6 max-w-3xl text-sm leading-relaxed text-zinc-300">{overview}</p>
+      )}
+      <p className="mt-3 text-xs text-zinc-500">
+        Tip: press OK on the player for its own controls (quality, speed, subtitles). Remote Back
+        closes panels first, then leaves the player.
+      </p>
     </div>
   );
 }

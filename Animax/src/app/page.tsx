@@ -1,7 +1,13 @@
 import { Suspense } from "react";
-import { getRecentAnime, type AnikotoRow } from "@/lib/anikoto";
-import { toCardItems, scoreOf } from "@/lib/map";
-import { collectGenres, rowGenres } from "@/lib/genres";
+import {
+  getAnimeSeries,
+  getAnimeMovies,
+  discoverTv,
+  isAnimeItem,
+  type TmdbListResult,
+} from "@/lib/tmdb";
+import { toCardItems, titleOf, yearOf, mediaTypeOf, hrefOf } from "@/lib/map";
+import { GENRES } from "@/lib/genres";
 import { Hero } from "@/components/content/Hero";
 import { RowSection } from "@/components/content/RowSection";
 import { GenreChips } from "@/components/content/GenreChips";
@@ -12,54 +18,37 @@ import {
   LibraryHint,
 } from "@/components/content/LibraryRows";
 
-export const revalidate = 600;
+export const revalidate = 1800;
 
 export default async function HomePage() {
-  const [p1, p2, p3] = await Promise.all([
-    getRecentAnime(1, 24),
-    getRecentAnime(2, 24),
-    getRecentAnime(3, 24),
+  const [popular, topRated, movies, thisYear] = await Promise.all([
+    getAnimeSeries(1).catch(() => null),
+    getAnimeSeries(1, "vote_average.desc").catch(() => null),
+    getAnimeMovies(1).catch(() => null),
+    discoverTv({
+      genres: "16",
+      language: "ja",
+      sortBy: "popularity.desc",
+      year: String(new Date().getFullYear()),
+    }).catch(() => null),
   ]);
 
-  const pool = [...p1.data, ...p2.data, ...p3.data];
-  const byId = new Map<number, AnikotoRow>();
-  for (const r of pool) byId.set(r.id, r);
-  const unique = [...byId.values()];
+  const pool: TmdbListResult[] = [
+    ...(popular?.results ?? []),
+    ...(topRated?.results ?? []),
+    ...(thisYear?.results ?? []),
+    ...(movies?.results ?? []),
+  ].filter(isAnimeItem);
 
   const featured =
-    unique.find(
-      (r) => r.background_image && r.description && scoreOf(r) > 7,
-    ) ??
-    unique.find((r) => r.background_image) ??
-    unique[0];
+    (popular?.results ?? []).find((r) => r.backdrop_path && r.overview) ??
+    (popular?.results ?? [])[0];
 
-  const featuredGenres = featured ? rowGenres(featured.terms_by_type) : [];
-
-  // Row curation: Top Rated keeps its true ranking (like every streaming
-  // home); the derived rows avoid re-showing cards from earlier rows so the
-  // page doesn't look copy-pasted. Rows backfill if a filter is thin.
-  const seen = new Set<number>();
-  const takeRow = (items: AnikotoRow[], n = 18): AnikotoRow[] => {
-    const out: AnikotoRow[] = [];
-    for (const it of items) {
-      if (out.length >= n) break;
-      if (seen.has(it.id)) continue;
-      seen.add(it.id);
-      out.push(it);
-    }
-    return out;
-  };
-
-  const recentRow = takeRow(p1.data);
-  const topRated = [...unique].sort((a, b) => scoreOf(b) - scoreOf(a));
-  const topRow = topRated.slice(0, 18);
-  for (const it of topRow) seen.add(it.id);
-  const airing = unique.filter((r) => r.status === "Currently Airing");
-  const movieRow = takeRow(unique.filter((r) => (r.terms_by_type?.type ?? []).includes("Movie")));
-  const airingRow = takeRow(airing);
-  const finished = unique.filter((r) => /^(finished airing|completed)$/i.test(r.status ?? ""));
-  const finishedRow = takeRow(finished);
-  const exploreRow = takeRow([...p2.data, ...p3.data]);
+  const featuredGenres = featured
+    ? (featured.genre_ids ?? [])
+        .map((id) => GENRES.find((g) => g.id === id)?.name)
+        .filter((n): n is string => !!n)
+    : [];
 
   return (
     <div className="pb-10">
@@ -76,41 +65,31 @@ export default async function HomePage() {
         </Suspense>
 
         <RowSection
-          title="Recently Updated"
-          items={toCardItems(recentRow)}
+          title="Popular Anime"
+          items={toCardItems(popular?.results ?? [])}
           seeAllHref="/anime"
         />
         <RowSection
           title="Top Rated"
-          items={toCardItems(topRow)}
-          seeAllHref="/anime"
+          items={toCardItems(topRated?.results ?? [])}
+          seeAllHref="/anime?sort=score"
         />
-
         <RowSection
           title="Anime Movies"
+          items={toCardItems(movies?.results ?? [])}
           seeAllHref="/movies"
-          items={toCardItems(movieRow)}
         />
-
-        <GenreChips genres={collectGenres(unique)} />
-
-        {airing.length > 0 && (
+        <GenreChips genres={GENRES.filter((g) => pool.some((r) => (r.genre_ids ?? []).includes(g.id)))} />
+        {thisYear && thisYear.results.length > 0 && (
           <RowSection
-            title="Currently Airing"
-            items={toCardItems(airingRow)}
-            seeAllHref="/anime"
-          />
-        )}
-        {finished.length > 0 && (
-          <RowSection
-            title="Finished Favorites"
-            items={toCardItems(finishedRow)}
+            title={`New in ${new Date().getFullYear()}`}
+            items={toCardItems(thisYear.results)}
             seeAllHref="/anime"
           />
         )}
         <RowSection
           title="More to Explore"
-          items={toCardItems(exploreRow)}
+          items={toCardItems(topRated?.results?.slice(5).concat(popular?.results?.slice(10) ?? []) ?? [])}
           seeAllHref="/anime"
         />
       </div>

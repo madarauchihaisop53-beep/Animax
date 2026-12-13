@@ -1,0 +1,204 @@
+/**
+ * Stream resolver: TMDb episode → MegaPlay embed.
+ *
+ * MegaPlay plays /stream/s-2/{episode_embed_id}/{sub|dub}, and per its docs
+ * those embed ids come from the Anikoto catalog (the HiAnime-era library).
+ * TMDb is the metadata source; Anikoto is consulted ONLY to resolve stream
+ * ids. Resolution = bounded catalog page scan with title/season matching,
+ * cached hard (results change rarely).
+ */
+
+import "server-only";
+
+import { getSeries, type AnikotoEpisode, type AnikotoRow } from "./anikoto";
+import { parseSeason, sameFamily } from "./seasons";
+
+export interface ResolvedStream {
+  /** MegaPlay s-2 embed id for the episode. */
+  embedId: string;
+  /** Language versions present on the matched row's embed URLs. */
+  langs: { sub: boolean; dub: boolean };
+  /** Matched Anikoto row title (for debugging / support). */
+  sourceTitle: string;
+}
+
+interface RowBundle {
+  row: AnikotoRow;
+  season: ReturnType<typeof parseSeason>;
+}
+
+interface Match {
+  bundle: RowBundle;
+  score: number;
+}
+
+const PAGE_SIZE = 24;
+const MAX_SCAN_PAGES = 80; // 1,920 rows — covers the long tail with caching
+const CONCURRENCY = 6;
+
+/** page index → rows (module-level; per-instance, 24h semantics via timestamps) */
+const pageCache = new Map<number, { at: number; rows: AnikotoRow[] }>();
+const seriesCache = new Map<string, { at: number; data: Awaited<ReturnType<typeof getSeries>> }>();
+const resolveCache = new Map<string, ResolvedStream | null>();
+const PAGE_TTL = 24 * 3600 * 1000;
+const MAX_CACHED_PAGES = 200;
+
+function alive(entry: { at: number }): boolean {
+  return Date.now() - entry.at < PAGE_TTL;
+}
+
+async function loadPage(page: number): Promise<AnikotoRow[]> {
+  const hit = pageCache.get(page);
+  if (hit && alive(hit)) return hit.rows;
+  const base = process.env.ANIKOTO_API_BASE || "https://anikotoapi.site";
+  const res = await fetch(`${base}/recent-anime?page=${page}&per_page=${PAGE_SIZE}`, {
+    next: { revalidate: 3600 },
+  });
+  if (!res.ok) throw new Error(`anikoto page ${page}: HTTP ${res.status}`);
+  const body = (await res.json()) as { ok?: boolean; data?: AnikotoRow[] };
+  const rows = body.ok === false ? [] : (body.data ?? []);
+  if (pageCache.size >= MAX_CACHED_PAGES) {
+    const oldest = [...pageCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (oldest) pageCache.delete(oldest[0]);
+  }
+  pageCache.set(page, { at: Date.now(), rows });
+  return rows;
+}
+
+async function getSeriesCached(id: number) {
+  const key = String(id);
+  const hit = seriesCache.get(key);
+  if (hit && alive(hit)) return hit.data;
+  const data = await getSeries(String(id));
+  seriesCache.set(key, { at: Date.now(), data });
+  return data;
+}
+
+function scoreRow(
+  bundle: RowBundle,
+  opts: { family: string; seasonNumber: number | null; year?: string | null },
+): number {
+  if (!sameFamily(bundle.season.baseKey, opts.family)) return -1;
+  let score = 10;
+  // season marker agreement
+  const rowSeason = bundle.season.seasonNumber;
+  if (opts.seasonNumber != null) {
+    if (rowSeason === opts.seasonNumber) score += 30;
+    else if (rowSeason == null && opts.seasonNumber === 1) score += 18; // unmarked row ≈ season 1
+    else if (rowSeason == null) score += 2;
+    else score -= 25;
+  } else if (rowSeason == null) {
+    score += 15; // movie / unmarked
+  }
+  // year proximity
+  const rowYear = bundle.row.year ? String(bundle.row.year) : "";
+  if (opts.year && rowYear) {
+    const d = Math.abs(Number(rowYear) - Number(opts.year));
+    score += d === 0 ? 12 : d === 1 ? 6 : d <= 3 ? 0 : -10;
+  }
+  // prefer rows that actually have episodes
+  const eps = Number(bundle.row.episodes ?? 0);
+  if (eps > 0) score += 2;
+  return score;
+}
+
+async function scanForMatch(opts: {
+  family: string;
+  seasonNumber: number | null;
+  year?: string | null;
+  upToPage?: number;
+}): Promise<RowBundle | null> {
+  const limit = Math.min(opts.upToPage ?? MAX_SCAN_PAGES, MAX_SCAN_PAGES);
+  let best: Match | null = null;
+  for (let start = 1; start <= limit; start += CONCURRENCY) {
+    const batch: number[] = [];
+    for (let p = start; p <= Math.min(start + CONCURRENCY - 1, limit); p++) batch.push(p);
+    const pages = await Promise.all(batch.map((p) => loadPage(p).catch(() => [] as AnikotoRow[])));
+    for (const rows of pages) {
+      for (const row of rows) {
+        const season = parseSeason(row.title, row.alternative);
+        const score = scoreRow({ row, season }, opts);
+        const current: Match | null = best;
+        if (score > 0 && (!current || score > current.score)) {
+          best = { bundle: { row, season }, score };
+        }
+      }
+    }
+    // good-enough exact match found — stop early
+    const done: Match | null = best;
+    if (done && done.score >= 40) return done.bundle;
+  }
+  const final: Match | null = best;
+  return final ? final.bundle : null;
+}
+
+/** Resolve a TV episode to its MegaPlay embed id. */
+export async function resolveTvEpisode(opts: {
+  showTitle: string;
+  originalTitle?: string | null;
+  showYear?: string | null;
+  seasonNumber: number;
+  episodeNumber: number;
+}): Promise<ResolvedStream | null> {
+  const cacheKey = `tv:${opts.showTitle}:${opts.seasonNumber}:${opts.episodeNumber}`;
+  if (resolveCache.has(cacheKey)) return resolveCache.get(cacheKey)!;
+
+  const family = parseSeason(opts.showTitle, opts.originalTitle).baseKey;
+  const bundle = await scanForMatch({
+    family,
+    seasonNumber: opts.seasonNumber,
+    year: opts.seasonNumber > 1 ? opts.showYear : opts.showYear,
+  });
+
+  let result: ResolvedStream | null = null;
+  if (bundle) {
+    const detail = await getSeriesCached(bundle.row.id).catch(() => null);
+    const episodes: AnikotoEpisode[] = detail?.data?.episodes ?? [];
+    const ep =
+      episodes.find((e) => Number(e.number) === opts.episodeNumber) ??
+      // some rows number continuously across seasons
+      (opts.seasonNumber === 1 ? episodes.find((e) => Number(e.number) === opts.episodeNumber) : undefined);
+    if (ep?.episode_embed_id) {
+      result = {
+        embedId: String(ep.episode_embed_id),
+        langs: { sub: Boolean(ep.embed_url?.sub), dub: Boolean(ep.embed_url?.dub) },
+        sourceTitle: bundle.row.title,
+      };
+    }
+  }
+
+  if (resolveCache.size > 500) resolveCache.clear();
+  resolveCache.set(cacheKey, result);
+  return result;
+}
+
+/** Resolve an anime movie to its MegaPlay embed id (plays as episode 1). */
+export async function resolveMovieStream(opts: {
+  movieTitle: string;
+  originalTitle?: string | null;
+  year?: string | null;
+}): Promise<ResolvedStream | null> {
+  const cacheKey = `movie:${opts.movieTitle}:${opts.year ?? ""}`;
+  if (resolveCache.has(cacheKey)) return resolveCache.get(cacheKey)!;
+
+  const family = parseSeason(opts.movieTitle, opts.originalTitle).baseKey;
+  const bundle = await scanForMatch({ family, seasonNumber: null, year: opts.year });
+
+  let result: ResolvedStream | null = null;
+  if (bundle) {
+    const detail = await getSeriesCached(bundle.row.id).catch(() => null);
+    const episodes: AnikotoEpisode[] = detail?.data?.episodes ?? [];
+    const ep = episodes.find((e) => Number(e.number) === 1) ?? episodes[0];
+    if (ep?.episode_embed_id) {
+      result = {
+        embedId: String(ep.episode_embed_id),
+        langs: { sub: Boolean(ep.embed_url?.sub), dub: Boolean(ep.embed_url?.dub) },
+        sourceTitle: bundle.row.title,
+      };
+    }
+  }
+
+  if (resolveCache.size > 500) resolveCache.clear();
+  resolveCache.set(cacheKey, result);
+  return result;
+}

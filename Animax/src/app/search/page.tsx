@@ -1,81 +1,44 @@
 "use client";
 
 /**
- * Search page — honest client-side search. Anikoto documents no search
- * endpoint, so queries filter the recent catalogue pooled in the browser
- * (title / alternative / native / all listed titles). "Search wider" pulls
- * more catalog pages into the pool. A numeric query offers a direct
- * series-ID jump.
+ * Search over the full TMDb catalog (instant, server-proxied), filtered to
+ * anime (Animation genre). Type/genre/year/sort filters narrow the results.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apiGet } from "@/lib/client-api";
-import type { AnikotoListResult, AnikotoRow } from "@/lib/anikoto";
-import { parseSeason } from "@/lib/seasons";
-import { toCardItems, scoreOf, titleOf } from "@/lib/map";
-import { SORT_OPTIONS, collectGenres, rowGenres, type SortValue } from "@/lib/genres";
-import { useDebouncedValue } from "@/hooks/useDebounced";
-import { MediaGrid } from "@/components/content/MediaGrid";
-import { Button } from "@/components/ui/Button";
-import { Spinner, CardSkeleton } from "@/components/ui/Spinner";
-import { Select } from "@/components/ui/Select";
 import Link from "next/link";
+import { MediaGrid } from "@/components/content/MediaGrid";
+import { Select } from "@/components/ui/Select";
+import { Spinner } from "@/components/ui/Spinner";
+import { apiGet } from "@/lib/client-api";
+import { GENRES } from "@/lib/genres";
+import type { TmdbListResult, TmdbPaged, MediaType } from "@/lib/tmdb";
+import { toCardItems, mediaTypeOf, isAnimeResult } from "@/lib/search-utils";
 
-const PER_PAGE = 24;
-const INITIAL_PAGES = 3;
-/** Auto-deepen the pool this far when a query has almost no hits. */
-const AUTO_MAX_PAGES = 20;
-
-/** Lower = stronger match. Used to float exact franchise/title hits to the top. */
-function relevanceTier(r: AnikotoRow, q: string): number {
-  const needle = q.toLowerCase();
-  const title = (r.title ?? "").toLowerCase();
-  const base = parseSeason(r.title, r.alternative).baseKey;
-  if (title.startsWith(needle) || base.startsWith(needle)) return 0;
-  if (title.includes(needle) || base.includes(needle)) return 1;
-  return 2;
-}
-
-function matches(r: AnikotoRow, q: string): boolean {
-  const needle = q.toLowerCase();
-  return [r.title, r.alternative, r.native, r.titles]
-    .filter((s): s is string => !!s)
-    .some((s) => s.toLowerCase().includes(needle));
-}
-
-function applySort(rows: AnikotoRow[], sort: SortValue): AnikotoRow[] {
-  const sorted = [...rows];
-  switch (sort) {
-    case "score":
-      sorted.sort((a, b) => scoreOf(b) - scoreOf(a));
-      break;
-    case "year":
-      sorted.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
-      break;
-    case "title":
-      sorted.sort((a, b) => titleOf(a).localeCompare(titleOf(b)));
-      break;
-    default:
-      sorted.sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? ""));
-  }
-  return sorted;
+function useDebouncedValue(value: string, delay = 300): string {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return v;
 }
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
-  const debouncedQuery = useDebouncedValue(query.trim(), 300);
+  const debouncedQuery = useDebouncedValue(query.trim(), 350);
+  const [type, setType] = useState("");
   const [genre, setGenre] = useState("");
   const [year, setYear] = useState("");
-  const [sort, setSort] = useState<SortValue>("updated");
+  const [sort, setSort] = useState("relevance");
 
-  const [pool, setPool] = useState<AnikotoRow[]>([]);
-  const [pagesLoaded, setPagesLoaded] = useState(0);
-  const [maxPages, setMaxPages] = useState(INITIAL_PAGES);
-  const [loading, setLoading] = useState(true);
+  const [results, setResults] = useState<TmdbListResult[]>([]);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reqId = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Shareable ?q= state.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("q")?.trim();
     if (q) {
@@ -85,8 +48,6 @@ export default function SearchPage() {
       inputRef.current?.focus();
     }
   }, []);
-
-  // Keep the query shareable via ?q= (silent URL update, no navigation).
   const urlSynced = useRef(false);
   useEffect(() => {
     if (!urlSynced.current) {
@@ -99,84 +60,51 @@ export default function SearchPage() {
     window.history.replaceState(null, "", url.toString());
   }, [query]);
 
-  // Pool initial catalog pages (and more on demand).
+  // Live search against TMDb.
   useEffect(() => {
     const id = ++reqId.current;
+    if (!debouncedQuery) {
+      setResults([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     (async () => {
       try {
-        const fetched: AnikotoRow[] = [];
-        for (let p = 1; p <= INITIAL_PAGES; p++) {
-          const data = await apiGet<AnikotoListResult>("recent-anime", {
-            page: p,
-            per_page: PER_PAGE,
-          });
-          fetched.push(...data.data);
-          if (id !== reqId.current) return;
-          setMaxPages(data.pagination?.total_pages ?? INITIAL_PAGES);
-        }
+        const data = await apiGet<TmdbPaged<TmdbListResult>>("search/multi", {
+          query: debouncedQuery,
+          page: 1,
+        });
         if (id !== reqId.current) return;
-        setPool(fetched);
-        setPagesLoaded(INITIAL_PAGES);
+        setResults(data.results.filter(isAnimeResult).filter((r) => mediaTypeOf(r) !== null));
       } catch (e) {
-        if (id === reqId.current) setError((e as Error).message || "Could not load the catalog.");
+        if (id === reqId.current) setError((e as Error).message || "Search failed.");
       } finally {
         if (id === reqId.current) setLoading(false);
       }
     })();
-  }, []);
+  }, [debouncedQuery]);
 
-  const widen = async () => {
-    const id = ++reqId.current;
-    setLoading(true);
-    try {
-      const data = await apiGet<AnikotoListResult>("recent-anime", {
-        page: pagesLoaded + 1,
-        per_page: PER_PAGE,
-      });
-      if (id !== reqId.current) return;
-      setPool((prev) => [...prev, ...data.data]);
-      setPagesLoaded((n) => n + 1);
-      setMaxPages(data.pagination?.total_pages ?? maxPages);
-    } catch (e) {
-      if (id === reqId.current) setError((e as Error).message || "Could not load more.");
-    } finally {
-      if (id === reqId.current) setLoading(false);
-    }
-  };
+  const filtered = useMemo(() => {
+    let rows = results;
+    if (type) rows = rows.filter((r) => mediaTypeOf(r) === type);
+    if (genre) rows = rows.filter((r) => (r.genre_ids ?? []).includes(Number(genre)));
+    if (year) rows = rows.filter((r) => (r.release_date || r.first_air_date || "").startsWith(year));
+    const cards = toCardItems(rows);
+    if (sort === "score") cards.sort((a, b) => b.voteAverage - a.voteAverage);
+    else if (sort === "year") cards.sort((a, b) => Number(b.year ?? 0) - Number(a.year ?? 0));
+    else if (sort === "title") cards.sort((a, b) => a.title.localeCompare(b.title));
+    return cards;
+  }, [results, type, genre, year, sort]);
 
-  const genreOptions = useMemo(() => {
-    return [{ value: "", label: "Any genre" }, ...collectGenres(pool).map((g) => ({ value: g.name, label: g.name }))];
-  }, [pool]);
-
-  const yearOptions = useMemo(() => {
-    const years = [...new Set(pool.map((r) => r.year).filter((y): y is number => !!y))].sort((a, b) => b - a);
-    return [{ value: "", label: "Any year" }, ...years.map((y) => ({ value: String(y), label: String(y) }))];
-  }, [pool]);
-
-  const results = useMemo(() => {
-    let rows = pool;
-    if (debouncedQuery) rows = rows.filter((r) => matches(r, debouncedQuery));
-    if (genre) rows = rows.filter((r) => rowGenres(r.terms_by_type).includes(genre));
-    if (year) rows = rows.filter((r) => String(r.year ?? "") === year);
-    const sorted = applySort(rows, sort);
-    if (debouncedQuery) {
-      sorted.sort((a, b) => relevanceTier(a, debouncedQuery) - relevanceTier(b, debouncedQuery));
-    }
-    return sorted;
-  }, [pool, debouncedQuery, genre, year, sort]);
-
-  // Deep search: the catalog API has no search endpoint, so when a query has
-  // almost no hits in the pooled pages, keep pulling pages automatically
-  // (bounded) instead of making the user click blindly.
-  useEffect(() => {
-    if (!debouncedQuery || loading) return;
-    if (pagesLoaded >= Math.min(maxPages, AUTO_MAX_PAGES)) return;
-    const hits = pool.filter((r) => matches(r, debouncedQuery)).length;
-    if (hits < 3) void widen();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedQuery, pool, loading, pagesLoaded, maxPages]);
+  const years = useMemo(() => {
+    const set = new Set(
+      results.map((r) => (r.release_date || r.first_air_date || "").slice(0, 4)).filter(Boolean),
+    );
+    return [...set].sort().reverse();
+  }, [results]);
 
   const idJump = /^\d+$/.test(debouncedQuery) ? debouncedQuery : null;
 
@@ -185,73 +113,82 @@ export default function SearchPage() {
       <div className="mb-6 max-w-3xl">
         <h1 className="text-display text-4xl text-white sm:text-5xl">Search</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Search runs over the recent catalog pooled in your browser — click &quot;Search wider&quot;
-          to pull more catalog pages in.
+          Searches the full anime catalog — every show, every season, and anime movies.
         </p>
       </div>
 
-      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="flex flex-wrap items-center gap-3">
         <input
           ref={inputRef}
+          type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search titles… or type a series ID"
-          data-tv-focus
-          className="glass h-12 flex-1 rounded-xl px-4 text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/60"
+          placeholder="Search titles, or type a TMDB series ID…"
+          className="glass-strong min-w-[260px] flex-1 rounded-xl px-4 py-3 text-base text-white outline-none ring-1 ring-white/12 placeholder:text-zinc-500 focus:ring-accent/60"
         />
-        <div className="flex flex-wrap gap-2">
-          <Select label="" value={genre} onChange={setGenre} options={genreOptions} />
-          <Select label="" value={year} onChange={setYear} options={yearOptions} />
-          <Select
-            label=""
-            value={sort}
-            onChange={(v) => setSort(v as SortValue)}
-            options={SORT_OPTIONS.map((s) => ({ value: s.value, label: s.label }))}
-          />
-          <Button variant="secondary" onClick={widen} disabled={loading || pagesLoaded >= maxPages}>
-            Search wider ({pagesLoaded * PER_PAGE})
-          </Button>
-        </div>
+        <Select
+          value={type}
+          onChange={setType}
+          options={[
+            { value: "", label: "All types" },
+            { value: "tv", label: "Series" },
+            { value: "movie", label: "Movies" },
+          ]}
+        />
+        <Select
+          value={genre}
+          onChange={setGenre}
+          options={[{ value: "", label: "Any genre" }, ...GENRES.map((g) => ({ value: String(g.id), label: g.name }))]}
+        />
+        <Select
+          value={year}
+          onChange={setYear}
+          options={[{ value: "", label: "Any year" }, ...years.map((y) => ({ value: y, label: y }))]}
+        />
+        <Select
+          value={sort}
+          onChange={setSort}
+          options={[
+            { value: "relevance", label: "Best match" },
+            { value: "score", label: "Top rated" },
+            { value: "year", label: "Newest" },
+            { value: "title", label: "A–Z" },
+          ]}
+        />
       </div>
 
       {idJump && (
-        <div className="mb-6">
-          <Link
-            href={`/series/${idJump}`}
-            data-tv-focus
-            className="glass inline-flex items-center gap-2 rounded-xl px-5 py-3 font-semibold text-accent hover:bg-white/10"
-          >
-            Open series #{idJump} →
+        <p className="mt-4 text-sm text-zinc-300">
+          Open directly:{" "}
+          <Link href={`/series/${idJump}`} className="text-accent underline">
+            series #{idJump}
+          </Link>{" "}
+          ·{" "}
+          <Link href={`/movie/${idJump}`} className="text-accent underline">
+            movie #{idJump}
           </Link>
-        </div>
+        </p>
       )}
 
-      {error && (
-        <div className="mb-6 text-center">
-          <p className="mb-3 text-red-300">{error}</p>
-          <Button onClick={widen} variant="secondary">Retry</Button>
-        </div>
-      )}
-
-      {loading && pool.length === 0 ? (
-        <div>
-          <Spinner label="Loading catalog" />
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <CardSkeleton key={i} />
-            ))}
+      <div className="mt-8">
+        {loading && (
+          <div className="flex items-center justify-center gap-3 py-16 text-zinc-400">
+            <Spinner label="Searching" /> Searching the catalog…
           </div>
-        </div>
-      ) : (
-        <MediaGrid
-          items={toCardItems(results)}
-          emptyMessage={
-            debouncedQuery
-              ? `No matches in the pooled catalog for “${debouncedQuery}”. Try Search wider.`
-              : "No titles match the filters."
-          }
-        />
-      )}
+        )}
+        {error && <p className="py-10 text-center text-sm text-red-300">{error}</p>}
+        {!loading && !error && debouncedQuery && filtered.length === 0 && (
+          <div className="glass rounded-2xl p-10 text-center text-zinc-300">
+            No anime matches for “{debouncedQuery}”. Try a different spelling or clear the filters.
+          </div>
+        )}
+        {!debouncedQuery && !loading && (
+          <div className="glass rounded-2xl p-10 text-center text-zinc-400">
+            Start typing to search — e.g. “Black Clover”, “Frieren”, or “Doraemon”.
+          </div>
+        )}
+        {filtered.length > 0 && <MediaGrid items={filtered} />}
+      </div>
     </div>
   );
 }

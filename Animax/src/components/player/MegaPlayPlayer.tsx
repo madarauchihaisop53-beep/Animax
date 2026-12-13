@@ -13,7 +13,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { megaplayEmbedUrl, parseMegaPlayMessage, type PlaybackLang } from "@/lib/megaplay";
-import type { AnikotoEpisode } from "@/lib/anikoto";
 
 export interface PlaybackSnapshot {
   currentTime: number;
@@ -22,7 +21,7 @@ export interface PlaybackSnapshot {
 }
 
 export function MegaPlayPlayer({
-  episode,
+  embedId,
   lang,
   title,
   episodeTitle,
@@ -30,7 +29,7 @@ export function MegaPlayPlayer({
   onComplete,
   onError,
 }: {
-  episode: AnikotoEpisode;
+  embedId: string;
   lang: PlaybackLang;
   title: string;
   episodeTitle?: string;
@@ -42,8 +41,8 @@ export function MegaPlayPlayer({
   const [failed, setFailed] = useState(false);
 
   const src = useMemo(
-    () => megaplayEmbedUrl(episode.episode_embed_id, lang),
-    [episode.episode_embed_id, lang],
+    () => megaplayEmbedUrl(embedId, lang),
+    [embedId, lang],
   );
 
   // Re-arm the surface whenever the stream changes.

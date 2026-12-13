@@ -1,21 +1,25 @@
 "use client";
 
 /**
- * Episode selector for the watch page and series detail (remote-friendly).
- * Anikoto series have a flat episode list; watched progress comes from
- * localStorage (real playback callbacks only).
+ * Season & episode selector (remote-friendly). Episode metadata comes from
+ * TMDb (preloaded or lazily fetched via the proxy); watched progress comes
+ * from localStorage (real playback callbacks only).
  */
 
-import { useMemo, useState } from "react";
-import { useSyncExternalStore } from "react";
-import type { AnikotoEpisode } from "@/lib/anikoto";
+import Image from "next/image";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { apiGet } from "@/lib/client-api";
+import type { TmdbSeasonDetails, TmdbSeasonSummary } from "@/lib/tmdb";
+import { imageUrl } from "@/lib/images";
 import {
   LIBRARY_CHANGED_EVENT,
   getRawProgress,
   getProgress,
   progressKey,
 } from "@/lib/storage";
-import { episodeLabel, episodeDisplayTitle } from "@/lib/format";
+import { episodeLabel, formatClock, formatRating } from "@/lib/format";
+import { Select } from "@/components/ui/Select";
+import { Spinner } from "@/components/ui/Spinner";
 
 function subscribe(onStoreChange: () => void): () => void {
   window.addEventListener(LIBRARY_CHANGED_EVENT, onStoreChange);
@@ -26,101 +30,146 @@ function subscribe(onStoreChange: () => void): () => void {
   };
 }
 
-const PAGE_SIZE = 50;
-
 export function EpisodeList({
-  seriesId,
-  episodes,
+  tvId,
+  seasons,
+  currentSeason,
   currentEpisode,
+  seasonData,
   onPlay,
 }: {
-  seriesId: number;
-  episodes: AnikotoEpisode[];
+  tvId: number;
+  seasons: TmdbSeasonSummary[];
+  currentSeason: number;
   currentEpisode?: number;
-  onPlay: (episode: number) => void;
+  /** Preloaded season payload (from the server page). */
+  seasonData?: TmdbSeasonDetails | null;
+  onPlay: (season: number, episode: number) => void;
 }) {
   const raw = useSyncExternalStore(subscribe, getRawProgress, () => "");
-  const [limit, setLimit] = useState(PAGE_SIZE);
-  const sorted = useMemo(
-    () => [...episodes].sort((a, b) => a.number - b.number),
-    [episodes],
-  );
-  const visible = sorted.slice(0, limit);
-  const remaining = sorted.length - visible.length;
+  const playableSeasons = seasons.filter((s) => s.episode_count > 0 && s.season_number > 0);
+  const [season, setSeason] = useState(currentSeason);
+  const [data, setData] = useState<TmdbSeasonDetails | null>(seasonData ?? null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (season === currentSeason && seasonData) {
+      setData(seasonData);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    apiGet<TmdbSeasonDetails>(`tv/${tvId}/season/${season}`)
+      .then((d) => {
+        if (!cancelled) setData(d);
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setError(e.message || "Could not load episodes.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tvId, season, currentSeason, seasonData]);
 
   return (
-    <div className="flex flex-col gap-3 pb-2" key={raw}>
-      <ul className="flex flex-col gap-2">
-        {visible.map((ep) => {
-          const active = ep.number === currentEpisode;
-          const progress = getProgress(progressKey({ id: seriesId, episode: ep.number }));
-          const pct = progress && !progress.ended ? Math.round(progress.percent) : progress?.ended ? 100 : 0;
-          const { title, generic } = episodeDisplayTitle(ep.title, ep.number);
-          const hasStream = Boolean(ep.embed_url?.sub || ep.embed_url?.dub);
-          return (
-            <li key={ep.id}>
-              <button
-                data-tv-focus
-                onClick={() => onPlay(ep.number)}
-                className={`flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition-colors ${
-                  active
-                    ? "border-accent/70 bg-accent/10"
-                    : "border-white/8 bg-white/[0.03] hover:bg-white/[0.07]"
-                } ${hasStream ? "" : "opacity-60"}`}
-              >
-                <div className="flex h-[52px] w-[64px] shrink-0 flex-col items-center justify-center rounded-lg bg-black/50">
-                  <span className={`text-lg font-bold ${active ? "text-accent" : "text-white"}`}>
-                    {ep.number}
-                  </span>
-                  {pct > 0 && <span className="text-[10px] text-zinc-400">{pct}%</span>}
-                </div>
-                <div className="min-w-0 flex-1">
-                  {generic ? (
-                    <p className={`text-sm font-semibold ${active ? "text-accent" : "text-white"}`}>
-                      {title}
+    <div className="flex flex-col gap-4 pb-8" key={raw}>
+      {playableSeasons.length > 1 && (
+        <Select
+          label="Season"
+          value={String(season)}
+          onChange={(v) => setSeason(Number(v))}
+          options={playableSeasons.map((s) => ({
+            value: String(s.season_number),
+            label: `${s.name || `Season ${s.season_number}`} · ${s.episode_count} episodes`,
+          }))}
+        />
+      )}
+
+      {loading && <Spinner label="Loading episodes" />}
+      {error && <p className="text-sm text-red-300">{error}</p>}
+
+      {data && !loading && (
+        <ul className="flex flex-col gap-2">
+          {data.episodes.map((ep) => {
+            const active = ep.season_number === currentSeason && ep.episode_number === currentEpisode;
+            const progress = getProgress(
+              progressKey({ id: tvId, mediaType: "tv", season: ep.season_number, episode: ep.episode_number }),
+            );
+            const pct = progress && !progress.ended ? Math.round(progress.percent) : progress?.ended ? 100 : 0;
+            return (
+              <li key={ep.id}>
+                <button
+                  data-tv-focus
+                  onClick={() => onPlay(ep.season_number, ep.episode_number)}
+                  className={`flex w-full gap-3 rounded-xl border p-2.5 text-left transition-colors ${
+                    active
+                      ? "border-accent/70 bg-accent/10"
+                      : "border-white/8 bg-white/[0.03] hover:bg-white/[0.07]"
+                  }`}
+                >
+                  <div className="relative h-[68px] w-[120px] shrink-0 overflow-hidden rounded-lg bg-black/50">
+                    {ep.still_path ? (
+                      <Image
+                        src={imageUrl(ep.still_path, "w300")!}
+                        alt=""
+                        fill
+                        sizes="120px"
+                        loading="lazy"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-xl">🎞️</div>
+                    )}
+                    {ep.runtime ? (
+                      <span className="absolute bottom-1 left-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {formatClock(ep.runtime * 60)}
+                      </span>
+                    ) : null}
+                    {pct > 0 && (
+                      <div className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
+                        <div className="progress-bar h-full" style={{ width: `${pct}%` }} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2 text-sm font-semibold text-white">
+                      <span className={active ? "text-accent" : "text-zinc-400"}>
+                        {episodeLabel(ep.season_number, ep.episode_number)}
+                      </span>
+                      <span className="truncate">{ep.name || `Episode ${ep.episode_number}`}</span>
                     </p>
-                  ) : (
-                    <>
-                      <p className={`text-[11px] font-semibold uppercase tracking-wide ${active ? "text-accent" : "text-zinc-400"}`}>
-                        {episodeLabel(ep.number)}
+                    {ep.overview && (
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">
+                        {ep.overview}
                       </p>
-                      <p className={`truncate text-sm font-semibold ${active ? "text-accent" : "text-white"}`}>
-                        {title}
-                      </p>
-                    </>
-                  )}
-                  {pct > 0 && (
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-                      <div className="progress-bar h-full rounded-full" style={{ width: `${pct}%` }} />
-                    </div>
-                  )}
-                  {!hasStream && (
-                    <p className="mt-1 text-xs text-zinc-500">No stream listed yet</p>
-                  )}
-                </div>
-                <div className="flex items-center">
-                  <span
-                    className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                      active ? "bg-accent text-accent-ink" : "bg-white/10 text-white"
-                    }`}
-                    aria-hidden
-                  >
-                    ▶
-                  </span>
-                </div>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {remaining > 0 && (
-        <button
-          data-tv-focus
-          onClick={() => setLimit((n) => n + PAGE_SIZE)}
-          className="mx-auto rounded-full border border-white/12 bg-white/[0.04] px-6 py-2.5 text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/[0.09]"
-        >
-          Show {Math.min(remaining, PAGE_SIZE)} more{remaining > PAGE_SIZE ? ` (${remaining} left)` : ""}
-        </button>
+                    )}
+                    <p className="mt-1 flex items-center gap-3 text-xs text-zinc-500">
+                      {ep.vote_average > 0 && (
+                        <span className="font-semibold text-amber-300">★ {formatRating(ep.vote_average)}</span>
+                      )}
+                      {pct > 0 && <span>{pct}% watched</span>}
+                    </p>
+                  </div>
+                  <div className="flex items-center">
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-full ${
+                        active ? "bg-accent text-accent-ink" : "bg-white/10 text-white"
+                      }`}
+                      aria-hidden
+                    >
+                      ▶
+                    </span>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

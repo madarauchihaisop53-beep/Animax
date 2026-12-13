@@ -1,51 +1,55 @@
-/** Map Anikoto catalogue rows into UI card items (shared by server and client). */
+/** Map TMDb list results into UI card items (shared by server and client). */
 
-import type { AnikotoRow } from "./anikoto";
-import { parseSeason, seasonSubtitle } from "./seasons";
+import type { TmdbListResult, MediaType } from "./tmdb";
 
 export interface CardItem {
   id: number;
-  mediaType: "anime";
+  mediaType: MediaType;
   title: string;
   posterPath: string | null;
   voteAverage: number;
   year?: string;
   subtitle?: string;
-  /** Anikoto terms_by_type.type[0]: TV / Movie / OVA / ONA / Special … */
   type?: string;
   progressPercent?: number;
   href?: string;
 }
 
-export function toCardItem(item: AnikotoRow): CardItem | null {
-  if (!item || typeof item.id !== "number" || !item.title) return null;
-  const score = Number(item.score);
-  const season = parseSeason(item.title, item.alternative);
+export function titleOf(item: TmdbListResult): string {
+  return item.title || item.name || "Untitled";
+}
+
+export function yearOf(item: TmdbListResult): string | undefined {
+  const d = item.release_date || item.first_air_date || "";
+  return d ? d.slice(0, 4) : undefined;
+}
+
+export function mediaTypeOf(item: TmdbListResult): MediaType | null {
+  if (item.media_type === "movie" || item.media_type === "tv") return item.media_type;
+  if (item.title || item.release_date) return "movie";
+  if (item.name || item.first_air_date) return "tv";
+  return null;
+}
+
+export function hrefOf(item: TmdbListResult): string {
+  return mediaTypeOf(item) === "movie" ? `/movie/${item.id}` : `/series/${item.id}`;
+}
+
+export function toCardItem(item: TmdbListResult): CardItem | null {
+  const mt = mediaTypeOf(item);
+  if (!item || !mt || !item.id) return null;
   return {
     id: item.id,
-    mediaType: "anime",
-    title: item.title,
-    posterPath: item.poster ?? null,
-    voteAverage: Number.isFinite(score) ? score : 0,
-    year: item.year ? String(item.year) : undefined,
-    subtitle: seasonSubtitle(season, item.year ? String(item.year) : undefined) || undefined,
-    type: item.terms_by_type?.type?.[0],
+    mediaType: mt,
+    title: titleOf(item),
+    posterPath: item.poster_path ?? null,
+    voteAverage: item.vote_average ?? 0,
+    year: yearOf(item),
+    type: mt === "movie" ? "Movie" : "TV",
+    href: hrefOf(item),
   };
 }
 
-export function toCardItems(items: AnikotoRow[]): CardItem[] {
+export function toCardItems(items: TmdbListResult[]): CardItem[] {
   return items.map((i) => toCardItem(i)).filter((i): i is CardItem => i !== null);
-}
-
-export function titleOf(row: AnikotoRow): string {
-  return row.title || row.native || row.alternative || "Untitled";
-}
-
-export function yearOf(row: AnikotoRow): string | undefined {
-  return row.year ? String(row.year) : undefined;
-}
-
-export function scoreOf(row: AnikotoRow): number {
-  const s = Number(row.score);
-  return Number.isFinite(s) ? s : 0;
 }

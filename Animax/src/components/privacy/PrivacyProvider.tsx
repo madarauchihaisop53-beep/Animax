@@ -25,8 +25,8 @@ import {
   type PrivacyEvent,
 } from "@/lib/privacy";
 import {
-  getPrivacyShieldEnabled,
-  setPrivacyShieldEnabled as persistPrivacyPref,
+  getPrivacyShield,
+  setPrivacyShield as persistPrivacyPref,
 } from "@/lib/storage";
 import type { UrlVerdict } from "@/lib/privacy-rules";
 
@@ -65,7 +65,7 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
 
   // Install/uninstall the engine whenever the preference changes.
   useEffect(() => {
-    const stored = getPrivacyShieldEnabled();
+    const stored = getPrivacyShield();
     setEnabledState(stored);
     if (stored && !isPrivacyActive()) enablePrivacyShield();
     if (!stored && isPrivacyActive()) disablePrivacyShield();

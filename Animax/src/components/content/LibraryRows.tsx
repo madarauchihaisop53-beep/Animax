@@ -1,65 +1,106 @@
 "use client";
 
-/** Client rows backed by localStorage (hidden automatically when empty). */
+/** Compact home-page rows for the local library. */
 
 import Link from "next/link";
 import { useContinueWatching, useWatchlist } from "@/hooks/useLibrary";
-import { MediaRow } from "./MediaRow";
-import { PosterCardItem } from "./PosterCard";
-import { episodeLabel } from "@/lib/format";
-
-export function ContinueWatchingRow() {
-  const entries = useContinueWatching();
-  if (entries.length === 0) return null;
-
-  const items: PosterCardItem[] = entries.map((e) => ({
-    id: e.id,
-    mediaType: e.mediaType,
-    title: e.title,
-    posterPath: e.posterPath,
-    voteAverage: 0,
-    subtitle:
-      e.episode != null
-        ? `${episodeLabel(e.episode)} · ${e.percent}% watched`
-        : `${e.percent}% watched`,
-    progressPercent: e.percent,
-    href: `/watch/${e.id}/${e.episode ?? 1}`,
-  }));
-
-  return <MediaRow title="Continue Watching" items={items} seeAllHref="/continue-watching" />;
-}
-
-export function WatchlistRow() {
-  const items = useWatchlist();
-  if (items.length === 0) return null;
-
-  const cards: PosterCardItem[] = items.map((w) => ({
-    id: w.id,
-    mediaType: w.mediaType,
-    title: w.title,
-    posterPath: w.posterPath,
-    voteAverage: w.voteAverage,
-    year: w.year,
-  }));
-
-  return <MediaRow title="My List" items={cards} seeAllHref="/watchlist" />;
-}
-
-export function RecentlyWatchedRow() {
-  return <ContinueWatchingRow />;
-}
+import { PosterCard } from "./PosterCard";
+import { watchHref } from "./ProgressViews";
 
 export function LibraryHint() {
   return (
-    <div className="px-4 pt-6 sm:px-6 lg:px-10">
-      <div className="glass rounded-2xl px-6 py-5 text-sm text-zinc-400">
-        Tip for TV remote: use <b className="text-white">← ↑ → ↓</b> to move, <b className="text-white">OK</b> to
-        select, <b className="text-white">Back</b> to return. Your{" "}
-        <Link href="/watchlist" data-tv-focus className="rounded text-accent underline">
-          My List
-        </Link>{" "}
-        and progress live on this device — no account needed.
-      </div>
+    <div className="mx-auto mt-6 w-full max-w-[1800px] px-4 sm:px-6 lg:px-10">
+      <p className="glass rounded-2xl px-5 py-4 text-sm text-zinc-300">
+        <strong className="text-white">Tip for TV remote:</strong> use <strong className="text-white">← ↑ → ↓</strong> to
+        move, <strong className="text-white">OK</strong> to select, <strong className="text-white">Back</strong> to
+        return. Your <Link href="/watchlist" className="text-accent underline">My List</Link> and progress live on
+        this device — no account needed.
+      </p>
     </div>
+  );
+}
+
+export function ContinueWatchingRow() {
+  const entries = useContinueWatching().slice(0, 12);
+  if (entries.length === 0) return null;
+  return (
+    <section className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-10">
+      <div className="mb-3 flex items-baseline justify-between">
+        <h2 className="text-display text-2xl text-white">Continue Watching</h2>
+        <Link href="/continue-watching" data-tv-focus className="text-sm font-semibold text-accent hover:underline">
+          See all →
+        </Link>
+      </div>
+      <div className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+        {entries.map((e) => (
+          <Link
+            key={`${e.mediaType}:${e.id}:${e.season ?? 0}:${e.episode ?? 0}`}
+            href={watchHref(e)}
+            data-tv-focus
+            className="w-[240px] shrink-0 sm:w-[280px]"
+          >
+            <div className="glass overflow-hidden rounded-2xl">
+              <div className="relative aspect-video bg-black/40">
+                {e.backdropPath || e.posterPath ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={
+                      e.backdropPath
+                        ? `https://image.tmdb.org/t/p/w780${e.backdropPath}`
+                        : `https://image.tmdb.org/t/p/w342${e.posterPath}`
+                    }
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-3xl">🎞️</div>
+                )}
+                <div className="absolute inset-x-0 bottom-0 h-1.5 bg-white/20">
+                  <div className="progress-bar h-full" style={{ width: `${Math.min(100, e.percent)}%` }} />
+                </div>
+              </div>
+              <div className="p-3">
+                <p className="truncate text-sm font-semibold text-white">{e.title}</p>
+                <p className="truncate text-xs text-zinc-400">
+                  {e.mediaType === "tv" && e.episode != null ? `S${e.season ?? 1} E${e.episode}` : "Movie"} · {Math.round(e.percent)}%
+                </p>
+              </div>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function WatchlistRow() {
+  const items = useWatchlist().slice(0, 12);
+  if (items.length === 0) return null;
+  return (
+    <section className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-10">
+      <div className="mb-3 flex items-baseline justify-between">
+        <h2 className="text-display text-2xl text-white">My List</h2>
+        <Link href="/watchlist" data-tv-focus className="text-sm font-semibold text-accent hover:underline">
+          See all →
+        </Link>
+      </div>
+      <div className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+        {items.map((w) => (
+          <div key={`${w.mediaType}:${w.id}`} className="w-[150px] shrink-0 sm:w-[170px]">
+            <PosterCard
+              item={{
+                id: w.id,
+                mediaType: w.mediaType,
+                title: w.title,
+                posterPath: w.posterPath,
+                voteAverage: w.voteAverage,
+                year: w.year,
+                href: w.mediaType === "movie" ? `/movie/${w.id}` : `/series/${w.id}`,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

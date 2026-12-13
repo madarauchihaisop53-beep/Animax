@@ -1,23 +1,35 @@
 "use client";
 
+/**
+ * Server-seeded, client-paginated poster grid over TMDb discover
+ * (anime-only: Animation genre + Japanese original language).
+ */
+
 import { useCallback, useRef, useState } from "react";
 import { MediaGrid } from "./MediaGrid";
 import { Button } from "@/components/ui/Button";
 import { Spinner, CardSkeleton } from "@/components/ui/Spinner";
 import { apiGet } from "@/lib/client-api";
-import type { AnikotoListResult, AnikotoRow } from "@/lib/anikoto";
-import { toCardItems, CardItem } from "@/lib/map";
+import type { TmdbPaged, TmdbListResult, MediaType } from "@/lib/tmdb";
+import { toCardItems, type CardItem } from "@/lib/map";
 
-/**
- * Server-seeded, client-paginated poster grid over the Anikoto recent catalogue.
- */
+const ANIME = { with_genres: "16", with_original_language: "ja" };
+
 export function PaginatedGrid({
+  media,
+  sortBy = "popularity.desc",
+  genres,
+  year,
   initialItems,
   initialPage = 1,
   totalPages,
   emptyMessage,
 }: {
-  initialItems: AnikotoRow[];
+  media: MediaType;
+  sortBy?: string;
+  genres?: string;
+  year?: string;
+  initialItems: TmdbListResult[];
   initialPage?: number;
   totalPages?: number;
   emptyMessage?: string;
@@ -36,24 +48,29 @@ export function PaginatedGrid({
     setLoading(true);
     setError(null);
     try {
-      const data = await apiGet<AnikotoListResult>("recent-anime", {
+      const data = await apiGet<TmdbPaged<TmdbListResult>>(`discover/${media}`, {
         page: nextPage,
-        per_page: 24,
+        sort_by: sortBy,
+        with_genres: genres ? `16,${genres}` : ANIME.with_genres,
+        with_original_language: ANIME.with_original_language,
+        first_air_date_year: media === "tv" ? year : undefined,
+        primary_release_year: media === "movie" ? year : undefined,
       });
       if (id !== reqId.current) return;
       setItems((prev) => {
-        const seen = new Set(prev.map((p) => p.id));
+        const seen = new Set(prev.map((p) => `${p.mediaType}:${p.id}`));
         const merged = [...prev];
-        for (const card of toCardItems(data.data)) {
-          if (!seen.has(card.id)) {
-            seen.add(card.id);
+        for (const card of toCardItems(data.results)) {
+          const key = `${card.mediaType}:${card.id}`;
+          if (!seen.has(key)) {
+            seen.add(key);
             merged.push(card);
           }
         }
         return merged;
       });
       setPage(nextPage);
-      setMaxPages(data.pagination?.total_pages ?? nextPage);
+      setMaxPages(data.total_pages ?? nextPage);
     } catch (err) {
       if (id === reqId.current) {
         setError((err as Error).message || "Could not load more titles.");
@@ -61,44 +78,34 @@ export function PaginatedGrid({
     } finally {
       if (id === reqId.current) setLoading(false);
     }
-  }, [page, loading]);
-
-  const hasMore = page < maxPages;
+  }, [loading, page, media, sortBy, genres, year]);
 
   return (
-    <div>
-      <MediaGrid items={items} emptyMessage={emptyMessage ?? "No titles found."} />
+    <div className="flex flex-col gap-8">
+      {items.length === 0 && !loading ? (
+        <div className="glass rounded-2xl p-10 text-center text-zinc-300">
+          {emptyMessage ?? "Nothing here yet."}
+        </div>
+      ) : (
+        <MediaGrid items={items} />
+      )}
 
       {loading && (
-        <div className="mt-8">
-          <Spinner label="Loading more" />
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <CardSkeleton key={i} />
-            ))}
-          </div>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <CardSkeleton key={i} />
+          ))}
         </div>
       )}
 
-      {error && (
-        <div className="mt-8 text-center">
-          <p className="mb-4 text-red-300">{error}</p>
-          <Button onClick={loadMore} variant="secondary">
-            Retry
+      {error && <p className="text-center text-sm text-red-300">{error}</p>}
+
+      {page < maxPages && !loading && (
+        <div className="flex justify-center">
+          <Button variant="secondary" onClick={loadMore}>
+            {loading ? <Spinner label="Loading" /> : "Load more"}
           </Button>
         </div>
-      )}
-
-      {!loading && !error && hasMore && items.length > 0 && (
-        <div className="mt-10 flex justify-center">
-          <Button onClick={loadMore} size="lg" variant="secondary" className="min-w-[220px]">
-            Load more
-          </Button>
-        </div>
-      )}
-
-      {!hasMore && items.length > 0 && (
-        <p className="mt-10 text-center text-sm text-zinc-500">You’ve reached the end.</p>
       )}
     </div>
   );
