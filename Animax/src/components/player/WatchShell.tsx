@@ -96,9 +96,13 @@ export function WatchShell(props: WatchShellProps) {
   );
 
   // Real playback events → throttled localStorage progress.
+  // Snapshots live in a ref (never state) so playback ticks cause ZERO React
+  // re-renders; saves are silent to avoid global store churn mid-playback.
   const lastSaveRef = useRef(0);
+  const lastSnapRef = useRef<PlaybackSnapshot | null>(null);
   const handleProgress = useCallback(
     (snap: PlaybackSnapshot) => {
+      lastSnapRef.current = snap;
       const now = Date.now();
       if (now - lastSaveRef.current < 5000 && snap.percent < 98) return;
       lastSaveRef.current = now;
@@ -117,14 +121,14 @@ export function WatchShell(props: WatchShellProps) {
         paused: false,
         ended: false,
         updatedAt: now,
-      });
+      }, { silent: true });
     },
     [media.id, media.mediaType, isTv, season, episode, title, subtitle, posterPath, backdropPath],
   );
 
   const handleComplete = useCallback(() => {
     const now = Date.now();
-    const last = priorProgress;
+    const last = lastSnapRef.current;
     saveProgress({
       mediaType: media.mediaType,
       id: media.id,
@@ -145,7 +149,9 @@ export function WatchShell(props: WatchShellProps) {
       if (nextEp) gotoEpisode(season, nextEp.episode_number, true);
       else if (crossNext) gotoEpisode(crossNext.season, crossNext.episode, true);
     }
-  }, [media.id, media.mediaType, isTv, season, episode, title, subtitle, posterPath, backdropPath, settings.autoplayNext, nextEp, crossNext, gotoEpisode, priorProgress]);
+    // lastSnapRef replaces priorProgress here: a stable identity keeps the
+    // player's message listener subscribed exactly once per stream.
+  }, [media.id, media.mediaType, isTv, season, episode, title, subtitle, posterPath, backdropPath, settings.autoplayNext, nextEp, crossNext, gotoEpisode]);
 
   // Back closes drawers first, then leaves the player.
   useEffect(() => {
@@ -230,7 +236,7 @@ export function WatchShell(props: WatchShellProps) {
               }}
               className={`rounded-full px-5 py-2.5 text-sm font-bold transition-colors disabled:opacity-40 ${
                 nextEp || crossNext
-                  ? "bg-accent-ink border border-accent/60 text-accent hover:bg-accent hover:text-white"
+                  ? "bg-accent text-[#1a1206] hover:brightness-110"
                   : "glass text-white"
               }`}
             >

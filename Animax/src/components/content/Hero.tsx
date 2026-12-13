@@ -41,9 +41,9 @@ export function Hero({ item, genres = [] }: { item: TmdbListResult; genres?: str
     >
       {/* ambient light */}
       <div className="aurora">
-        <div className="aurora-blob drift-a aurora-violet" style={{ width: 560, height: 560, top: "-18%", left: "38%", opacity: 0.32 }} />
-        <div className="aurora-blob drift-b aurora-pink" style={{ width: 480, height: 480, top: "30%", left: "58%", opacity: 0.22 }} />
-        <div className="aurora-blob drift-c aurora-cyan" style={{ width: 380, height: 380, top: "8%", left: "22%", opacity: 0.12 }} />
+        <div className="aurora-blob drift-a aurora-gold" style={{ width: 560, height: 560, top: "-18%", left: "38%", opacity: 0.32 }} />
+        <div className="aurora-blob drift-b aurora-amber" style={{ width: 480, height: 480, top: "30%", left: "58%", opacity: 0.22 }} />
+        <div className="aurora-blob drift-c aurora-champagne" style={{ width: 380, height: 380, top: "8%", left: "22%", opacity: 0.12 }} />
       </div>
 
       {/* backdrop */}

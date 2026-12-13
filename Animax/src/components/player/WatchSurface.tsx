@@ -57,6 +57,11 @@ export const watchSurface = {
    * The page unmounted. Delay teardown so an episode navigation (page remount)
    * keeps the shell — and the live player session — while truly leaving /watch
    * destroys everything.
+   *
+   * 3.5s window: the incoming watch page resolves its stream server-side
+   * (cached in the Next data cache), which on a cold hit can exceed the old
+   * 800ms — the old window destroyed a still-playing player and showed a
+   * spinner gap that read as buffering.
    */
   scheduleClear(): void {
     if (clearTimer) clearTimeout(clearTimer);
@@ -64,7 +69,7 @@ export const watchSurface = {
       clearTimer = null;
       state = EMPTY;
       emit();
-    }, 800);
+    }, 3500);
   },
 };
 

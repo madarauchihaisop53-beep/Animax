@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 /**
  * Stream resolver: TMDb episode → MegaPlay embed.
  *
@@ -133,7 +134,7 @@ async function scanForMatch(opts: {
 }
 
 /** Resolve a TV episode to its MegaPlay embed id. */
-export async function resolveTvEpisode(opts: {
+async function resolveTvEpisodeImpl(opts: {
   showTitle: string;
   originalTitle?: string | null;
   showYear?: string | null;
@@ -173,7 +174,7 @@ export async function resolveTvEpisode(opts: {
 }
 
 /** Resolve an anime movie to its MegaPlay embed id (plays as episode 1). */
-export async function resolveMovieStream(opts: {
+async function resolveMovieStreamImpl(opts: {
   movieTitle: string;
   originalTitle?: string | null;
   year?: string | null;
@@ -202,3 +203,18 @@ export async function resolveMovieStream(opts: {
   resolveCache.set(cacheKey, result);
   return result;
 }
+
+
+/**
+ * Persistent resolution cache. The in-memory caches above die with each
+ * serverless instance; this rides Next's data cache so a cold start never
+ * re-scans the Anikoto feed (which used to stall episode starts for 5-15s —
+ * perceived as buffering). Negative results heal on a 6h revalidate.
+ */
+export const resolveTvEpisode = unstable_cache(resolveTvEpisodeImpl, ["stream:tv-v1"], {
+  revalidate: 21600,
+});
+
+export const resolveMovieStream = unstable_cache(resolveMovieStreamImpl, ["stream:movie-v1"], {
+  revalidate: 21600,
+});

@@ -66,7 +66,7 @@ function HeaderInner() {
             className="group flex shrink-0 items-center gap-2.5"
             aria-label="Animax home"
           >
-            <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-accent via-[#b14bff] to-accent-2 shadow-[0_8px_24px_-8px_rgba(124,92,255,0.7)]">
+            <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-accent via-[#f0a237] to-accent-2 shadow-[0_8px_24px_-8px_rgba(245,185,66,0.7)]">
               <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
                 <path d="M4 19 L12 4 L20 19" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
                 <path d="M7.2 14 H16.8" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
@@ -126,7 +126,7 @@ function HeaderInner() {
               <IconBookmark className="h-[18px] w-[18px]" />
               <span className="hidden xl:inline">My List</span>
               {watchlist.length > 0 && (
-                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(255,61,119,0.6)]">
+                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(239,123,47,0.6)]">
                   {watchlist.length}
                 </span>
               )}
@@ -138,7 +138,7 @@ function HeaderInner() {
               <IconPlayCircle className="h-[18px] w-[18px]" />
               <span className="hidden xl:inline">Continue</span>
               {cw.length > 0 && (
-                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(255,61,119,0.6)]">
+                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(239,123,47,0.6)]">
                   {cw.length}
                 </span>
               )}
@@ -150,7 +150,7 @@ function HeaderInner() {
               <IconClock className="h-[18px] w-[18px]" />
               <span className="hidden xl:inline">History</span>
               {history.length > 0 && (
-                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(255,61,119,0.6)]">
+                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(239,123,47,0.6)]">
                   {history.length}
                 </span>
               )}

@@ -80,9 +80,9 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-function writeJson(key: string, value: unknown): void {
+function writeJson(key: string, value: unknown, opts?: { silent?: boolean }): void {
   storage()?.setItem(key, JSON.stringify(value));
-  emit();
+  if (!opts?.silent) emit();
 }
 
 /* ------------------------------- Watchlist ------------------------------- */
@@ -154,11 +154,13 @@ export function getProgressFor(ref: ProgressRef): ProgressEntry | null {
   return getProgress(progressKey(ref));
 }
 
-export function saveProgress(entry: ProgressEntry): void {
+export function saveProgress(entry: ProgressEntry, opts?: { silent?: boolean }): void {
   const map = allProgress();
   const key = progressKey(entry);
   map[key] = entry;
-  writeJson(KEYS.progress, map);
+  // Mid-playback ticks pass { silent: true }: persist without the global change
+  // event, so the watch UI does not re-render every few seconds while playing.
+  writeJson(KEYS.progress, map, opts);
 
   // one "active" continue-watching entry per series
   const active = readJson<Record<string, string>>(KEYS.active, {});
@@ -169,7 +171,7 @@ export function saveProgress(entry: ProgressEntry): void {
   const prev = prevKey ? map[prevKey] : null;
   if (prev && entry.ended && !prev.ended && prev.updatedAt > entry.updatedAt - 60000) return;
   active[sk] = key;
-  writeJson(KEYS.active, active);
+  writeJson(KEYS.active, active, opts);
 }
 
 export function clearProgress(ref: ProgressRef): void {
