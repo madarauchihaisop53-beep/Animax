@@ -147,7 +147,7 @@ export function Home() {
               )}
               {featuredHref && (
                 <Link to={featuredHref} className={`btn btn-lg ${featured?.slug ? 'btn-secondary' : 'btn-primary'}`}>
-                  {featured?.slug ? 'More info' : `Explore ${featured?.title ? '' : 'catalog'}`.trim()}
+                  {featured?.slug ? 'More info' : 'View details'}
                 </Link>
               )}
               <Link to="/catalog" className={`btn btn-lg ${featuredHref ? 'btn-ghost' : 'btn-primary'}`}>
