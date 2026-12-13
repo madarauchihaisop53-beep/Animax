@@ -2,212 +2,184 @@
 
 /* ============================================
    Animax Design System
-   Midnight Blue + Silver + Glassmorphism
+   Midnight Blue + Deep Ocean Blue + Silver + Soft White
+   Premium · Cinematic · Minimal · Glassmorphism
    ============================================ */
 
 @theme {
-  /* Primary Colors - Midnight Blue Family */
+  /* Core palette — midnight blue family */
   --color-midnight: #0a0e27;
   --color-deep-navy: #0f1729;
   --color-navy: #152240;
   --color-ocean: #1e3556;
+  --color-ocean-light: #2a4a75;
 
-  /* Secondary Colors - Silver & Light */
+  /* Silver & soft white */
   --color-silver: #c4c9d4;
   --color-silver-light: #e8eaf0;
   --color-silver-muted: #8a92a2;
   --color-light-grey: #f0f2f5;
 
-  /* Text Colors */
+  /* Text */
   --color-text-primary: #e8eaf0;
   --color-text-secondary: #94a3b8;
   --color-text-muted: #64748b;
 
-  /* Accent Colors (subtle, premium) */
+  /* Accents — restrained */
   --color-accent: #60a5fa;
   --color-accent-hover: #93c5fd;
+  --color-accent-deep: #3b82f6;
   --color-success: #34d399;
   --color-warning: #fbbf24;
   --color-error: #f87171;
 
-  /* Glassmorphism */
-  --glass-bg: rgba(255, 255, 255, 0.03);
-  --glass-bg-hover: rgba(255, 255, 255, 0.06);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-border-hover: rgba(255, 255, 255, 0.15);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  /* Glass surfaces */
+  --glass-bg: rgba(255, 255, 255, 0.04);
+  --glass-bg-hover: rgba(255, 255, 255, 0.08);
+  --glass-bg-strong: rgba(15, 23, 41, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-border-hover: rgba(255, 255, 255, 0.18);
+  --glass-shadow: 0 8px 32px rgba(2, 6, 23, 0.45);
   --glass-blur: blur(20px);
 
   /* Typography */
-  --font-display: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: "Sora", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
 
-  /* Animation */
-  --transition-fast: 150ms ease;
-  --transition-base: 250ms ease;
-  --transition-slow: 400ms ease;
-  --spring-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Radii */
+  --radius-card: 1rem;
+  --radius-lg: 0.875rem;
+  --radius-md: 0.625rem;
 }
 
-/* Base styles */
-* {
-  box-sizing: border-box;
-}
-
+/* ---------- Base ---------- */
 html {
   scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
-  font-family: var(--font-body);
   background-color: var(--color-midnight);
   color: var(--color-text-primary);
-  min-height: 100vh;
-  line-height: 1.6;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* Ambient background: very subtle deep-ocean glow, never neon */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(1100px 500px at 85% -10%, rgba(30, 53, 86, 0.55), transparent 60%),
+    radial-gradient(900px 550px at -10% 30%, rgba(21, 34, 64, 0.5), transparent 55%),
+    var(--color-midnight);
 }
 
-::-webkit-scrollbar-track {
-  background: var(--color-deep-navy);
+::selection {
+  background: rgba(96, 165, 250, 0.35);
 }
 
-::-webkit-scrollbar-thumb {
-  background: var(--color-silver-muted);
+*:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
   border-radius: 4px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-silver);
+/* Slim, quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 8px;
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ---------- Typography helpers ---------- */
+.font-display { font-family: var(--font-display); }
+
+.text-gradient {
+  background: linear-gradient(120deg, var(--color-silver-light) 0%, var(--color-accent) 120%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-/* Selection */
-::selection {
-  background: var(--color-accent);
-  color: white;
-}
-
-/* Focus styles */
-:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-/* ============================================
-   Glassmorphism Utilities
-   ============================================ */
-
+/* ---------- Glass surfaces ---------- */
 .glass {
   background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
 }
 
-.glass-hover:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
+.glass-strong {
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
 }
 
 .glass-card {
   background: var(--glass-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   box-shadow: var(--glass-shadow);
-  transition: all var(--transition-base);
-}
-
-.glass-card:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-}
-
-.glass-panel {
-  background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
-  border-radius: 16px;
+  transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
 }
 
-/* ============================================
-   Typography Utilities
-   ============================================ */
-
-.font-display {
-  font-family: var(--font-display);
+.glass-card-hover:hover {
+  border-color: var(--glass-border-hover);
+  background: var(--glass-bg-hover);
+  transform: translateY(-2px);
 }
 
-.text-balance {
-  text-wrap: balance;
-}
-
-/* Anime title styles */
-.anime-title {
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.anime-subtitle {
-  color: var(--color-text-secondary);
-  font-size: 0.875rem;
-}
-
-/* ============================================
-   Button Styles
-   ============================================ */
-
+/* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.625rem 1.25rem;
-  font-family: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  border-radius: 8px;
-  border: none;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0.75rem 1.375rem;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
   cursor: pointer;
-  transition: all var(--transition-fast);
-  text-decoration: none;
+  user-select: none;
+  white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
 }
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--color-ocean) 0%, var(--color-navy) 100%);
-  color: var(--color-text-primary);
-  border: 1px solid var(--glass-border);
+  background: linear-gradient(135deg, var(--color-accent-deep), var(--color-accent));
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(59, 130, 246, 0.28);
 }
-
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--color-navy) 0%, var(--color-ocean) 100%);
-  border-color: var(--glass-border-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(30, 53, 86, 0.4);
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-hover));
+  box-shadow: 0 8px 26px rgba(59, 130, 246, 0.38);
 }
 
 .btn-secondary {
   background: var(--glass-bg);
+  border-color: var(--glass-border);
   color: var(--color-text-primary);
-  border: 1px solid var(--glass-border);
+  backdrop-filter: var(--glass-blur);
 }
-
 .btn-secondary:hover:not(:disabled) {
   background: var(--glass-bg-hover);
   border-color: var(--glass-border-hover);
@@ -216,438 +188,280 @@ body {
 .btn-ghost {
   background: transparent;
   color: var(--color-text-secondary);
-  border: none;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--glass-bg);
+  color: var(--color-text-primary);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  color: var(--color-text-primary);
-  background: var(--glass-bg);
+.btn-danger {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.3);
+  color: var(--color-error);
 }
+.btn-danger:hover:not(:disabled) { background: rgba(248, 113, 113, 0.2); }
 
 .btn-icon {
-  padding: 0.5rem;
-  min-width: 36px;
-  min-height: 36px;
+  padding: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-md);
 }
 
-/* ============================================
-   Input Styles
-   ============================================ */
+.btn-lg { padding: 0.95rem 1.75rem; font-size: 1rem; }
+.btn-sm { padding: 0.5rem 0.95rem; font-size: 0.8125rem; }
 
+/* ---------- Inputs ---------- */
 .input {
   width: 100%;
-  padding: 0.75rem 1rem;
-  font-family: inherit;
-  font-size: 0.875rem;
-  color: var(--color-text-primary);
-  background: var(--glass-bg);
+  background: rgba(10, 14, 39, 0.5);
   border: 1px solid var(--glass-border);
-  border-radius: 8px;
-  transition: all var(--transition-fast);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  color: var(--color-text-primary);
+  font-size: 0.9375rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
-
-.input::placeholder {
-  color: var(--color-text-muted);
-}
-
+.input::placeholder { color: var(--color-text-muted); }
 .input:focus {
   outline: none;
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.15);
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.18);
 }
 
-.input:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.form-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-bottom: 0.4rem;
+  letter-spacing: 0.02em;
 }
 
-/* ============================================
-   Anime Card Styles
-   ============================================ */
-
-.anime-card {
-  position: relative;
-  border-radius: 12px;
-  overflow: hidden;
+/* ---------- Chips & badges ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  transition: all var(--transition-base);
-  cursor: pointer;
+  color: var(--color-text-secondary);
 }
+.chip-accent { background: rgba(96, 165, 250, 0.14); border-color: rgba(96, 165, 250, 0.35); color: var(--color-accent-hover); }
+.chip-success { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.3); color: var(--color-success); }
+.chip-warning { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.3); color: var(--color-warning); }
+.chip-error { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.3); color: var(--color-error); }
 
-.anime-card:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
-  transform: translateY(-4px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-}
-
-.anime-card-image {
+/* ---------- Poster cards ---------- */
+.poster-card {
   position: relative;
-  aspect-ratio: 2/3;
+  display: block;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--color-deep-navy);
+  background: linear-gradient(160deg, var(--color-navy), var(--color-deep-navy));
+  border: 1px solid var(--glass-border);
+  transition: transform 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
 }
-
-.anime-card-image img {
+.poster-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--glass-border-hover);
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.55);
+}
+.poster-card img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--transition-slow);
+  display: block;
+  transition: transform 0.4s ease, opacity 0.3s ease;
 }
+.poster-card:hover img { transform: scale(1.05); }
 
-.anime-card:hover .anime-card-image img {
-  transform: scale(1.05);
-}
-
-.anime-card-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgba(10, 14, 39, 0.9) 0%, transparent 50%);
-  opacity: 0;
-  transition: opacity var(--transition-base);
-  display: flex;
-  align-items: flex-end;
-  padding: 1rem;
-}
-
-.anime-card:hover .anime-card-overlay {
-  opacity: 1;
-}
-
-.anime-card-badge {
-  position: absolute;
-  top: 0.75rem;
-  left: 0.75rem;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(8px);
-  border-radius: 4px;
-  color: var(--color-text-secondary);
-}
-
-.anime-card-type {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.7rem;
-  font-weight: 600;
-  background: var(--color-accent);
-  color: white;
-  border-radius: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.anime-card-info {
-  padding: 0.75rem;
-}
-
-.anime-card-title {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-bottom: 0.25rem;
-}
-
-.anime-card-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.75rem;
-  color: var(--color-text-secondary);
-}
-
-.anime-card-score {
-  padding: 0.125rem 0.375rem;
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 4px;
-  font-weight: 500;
-}
-
-/* ============================================
-   Hero Section
-   ============================================ */
-
-.hero-section {
-  position: relative;
-  min-height: 70vh;
+.poster-fallback {
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-}
-
-.hero-bg {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    135deg,
-    var(--color-midnight) 0%,
-    var(--color-deep-navy) 50%,
-    var(--color-navy) 100%
-  );
-}
-
-.hero-bg-pattern {
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(circle at 25% 25%, rgba(96, 165, 250, 0.08) 0%, transparent 50%),
-    radial-gradient(circle at 75% 75%, rgba(96, 165, 250, 0.05) 0%, transparent 50%);
-}
-
-.hero-content {
-  position: relative;
-  z-index: 10;
-  max-width: 800px;
-  padding: 2rem;
-  text-align: center;
-}
-
-.hero-title {
-  font-size: clamp(2.5rem, 8vw, 5rem);
+  background:
+    radial-gradient(120% 120% at 20% 10%, rgba(96, 165, 250, 0.16), transparent 55%),
+    linear-gradient(160deg, var(--color-navy), var(--color-midnight));
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
   font-weight: 700;
-  line-height: 1.1;
-  margin-bottom: 1rem;
-  background: linear-gradient(135deg, var(--color-text-primary) 0%, var(--color-accent) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  font-size: 1.6rem;
+  letter-spacing: 0.08em;
 }
 
-/* ============================================
-   Player Styles
-   ============================================ */
-
-.player-container {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16/9;
-  background: var(--color-midnight);
-  border-radius: 12px;
-  overflow: hidden;
+/* ---------- Rails (horizontal content rows) ---------- */
+.rail {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 0.35rem 0.15rem 1rem;
 }
+.rail > * { scroll-snap-align: start; }
 
-.player-iframe {
-  width: 100%;
-  height: 100%;
-  border: none;
-}
-
-.player-controls {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 1rem;
-  background: linear-gradient(to top, rgba(10, 14, 39, 0.95) 0%, transparent 100%);
-  opacity: 0;
-  transition: opacity var(--transition-base);
-}
-
-.player-container:hover .player-controls,
-.player-controls.show {
-  opacity: 1;
-}
-
-/* ============================================
-   Loading States
-   ============================================ */
-
+/* ---------- Skeletons ---------- */
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--color-deep-navy) 25%,
-    var(--color-navy) 50%,
-    var(--color-deep-navy) 75%
-  );
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+  position: relative;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.12);
+  border-radius: var(--radius-md);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(232, 234, 240, 0.08), transparent);
+  animation: shimmer 1.6s infinite;
+}
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
 }
 
-@keyframes skeleton-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
+/* ---------- Spinner ---------- */
 .loading-spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid var(--glass-border);
+  display: inline-block;
+  border-radius: 999px;
+  border: 3px solid rgba(148, 163, 184, 0.25);
   border-top-color: var(--color-accent);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
+  animation: spin 0.8s linear infinite;
 }
-
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
-/* ============================================
-   Animations
-   ============================================ */
-
-.fade-in {
-  animation: fadeIn var(--transition-base) ease-out;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.slide-up {
-  animation: slideUp var(--transition-slow) var(--spring-bounce);
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(30px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Staggered animations for lists */
-.stagger-children > * {
-  opacity: 0;
-  animation: fadeIn var(--transition-base) ease-out forwards;
-}
-
-.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
-.stagger-children > *:nth-child(2) { animation-delay: 50ms; }
-.stagger-children > *:nth-child(3) { animation-delay: 100ms; }
-.stagger-children > *:nth-child(4) { animation-delay: 150ms; }
-.stagger-children > *:nth-child(5) { animation-delay: 200ms; }
-.stagger-children > *:nth-child(6) { animation-delay: 250ms; }
-.stagger-children > *:nth-child(7) { animation-delay: 300ms; }
-.stagger-children > *:nth-child(8) { animation-delay: 350ms; }
-.stagger-children > *:nth-child(9) { animation-delay: 400ms; }
-.stagger-children > *:nth-child(10) { animation-delay: 450ms; }
-.stagger-children > *:nth-child(11) { animation-delay: 500ms; }
-.stagger-children > *:nth-child(12) { animation-delay: 550ms; }
-
-/* ============================================
-   Enhanced Glass Effects
-   ============================================ */
-
-.glass-strong {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(24px) saturate(1.4);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.glass-strong-hover:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.18);
-}
-
-/* Glow effects */
-.glow-accent {
-  box-shadow: 0 0 20px rgba(96, 165, 250, 0.3), 0 0 40px rgba(96, 165, 250, 0.1);
-}
-
-.glow-subtle {
-  box-shadow: 0 0 20px rgba(96, 165, 250, 0.15);
-}
-
-/* Border gradients */
-.border-gradient {
-  border-image: linear-gradient(135deg, rgba(96, 165, 250, 0.3), rgba(96, 165, 250, 0)) 1;
-}
-
-/* ============================================
-   Card Enhancements
-   ============================================ */
-
-.anime-card {
+/* ---------- Player ---------- */
+.player-frame-wrap {
   position: relative;
-  border-radius: 12px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #05070f;
+  border-radius: var(--radius-card);
   overflow: hidden;
-  background: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  transition: all var(--transition-base);
-  cursor: pointer;
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.6);
 }
-
-.anime-card::before {
-  content: '';
+.player-frame-wrap iframe {
   position: absolute;
   inset: 0;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(96, 165, 250, 0.1), transparent 50%);
-  opacity: 0;
-  transition: opacity var(--transition-base);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.anime-card:hover::before {
-  opacity: 1;
-}
-
-.anime-card:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
-  transform: translateY(-4px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 30px rgba(96, 165, 250, 0.1);
-}
-
-.anime-card-image {
-  position: relative;
-  aspect-ratio: 2/3;
-  overflow: hidden;
-  background: var(--color-deep-navy);
-}
-
-.anime-card-image img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transition: transform var(--transition-slow);
+  border: 0;
 }
 
-.anime-card:hover .anime-card-image img {
-  transform: scale(1.08);
+/* Thin display-only progress (real events; the embed owns playback controls) */
+.progress-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-accent-deep), var(--color-accent));
+  transition: width 0.4s ease;
 }
 
-.anime-card-overlay {
+/* ---------- Episode list ---------- */
+.episode-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  color: var(--color-text-secondary);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.episode-item:hover { background: var(--glass-bg-hover); color: var(--color-text-primary); }
+.episode-item.active {
+  background: rgba(96, 165, 250, 0.13);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: var(--color-text-primary);
+}
+
+/* ---------- Hero (home) ---------- */
+.hero-section {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid var(--glass-border);
+}
+.hero-bg {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(10, 14, 39, 0.95) 0%, rgba(10, 14, 39, 0.4) 40%, transparent 70%);
-  opacity: 0;
-  transition: opacity var(--transition-base);
+  background-size: cover;
+  background-position: center 20%;
+}
+.hero-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(10, 14, 39, 0.96) 0%, rgba(10, 14, 39, 0.72) 42%, rgba(10, 14, 39, 0.25) 100%),
+    linear-gradient(0deg, rgba(10, 14, 39, 0.95) 0%, transparent 45%);
+}
+
+/* ---------- Page transitions & reveals ---------- */
+.fade-in {
+  animation: fadeIn 0.45s ease both;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Utility: line clamps (Tailwind v4 plugin-free) ---------- */
+.line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- Bottom navigation (mobile only) ---------- */
+.bottom-nav {
+  display: none;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  gap: 0.25rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 999px;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow: 0 14px 40px rgba(2, 6, 23, 0.55);
+}
+@media (max-width: 767px) {
+  .bottom-nav {
+    display: flex;
+  }
+}
+.bottom-nav a {
   display: flex;
-  align-items: flex-end;
-  padding: 1rem;
-  pointer-events: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  transition: color 0.2s ease, background 0.2s ease;
 }
-
-.anime-card:hover .anime-card-overlay {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* ============================================
-   Responsive Utilities
-   ============================================ */
-
-@media (max-width: 640px) {
-  .hero-section {
-    min-height: auto;
-    padding: 4rem 1rem;
-  }
-
-  .hero-content {
-    padding: 0;
-  }
-  
-  .anime-card-overlay {
-    opacity: 1;
-    background: linear-gradient(to top, rgba(10, 14, 39, 0.98) 0%, rgba(10, 14, 39, 0.5) 50%, transparent 80%);
-  }
+.bottom-nav a.active {
+  color: var(--color-text-primary);
+  background: var(--glass-bg-hover);
 }

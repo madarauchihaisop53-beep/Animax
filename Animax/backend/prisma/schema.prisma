@@ -63,6 +63,7 @@ model Anime {
   episodes        Episode[]
   watchlist       WatchlistEntry[]
   progress        UserProgress[]
+  watchHistory    WatchHistory[]
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt

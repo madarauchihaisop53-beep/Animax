@@ -1,324 +1,223 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimeCard, AnimeCardGrid } from '../components/anime/AnimeCard';
-import type { AnimeBrief } from '../types';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { AnimeCard, type AnimeCardData } from '../components/anime/AnimeCard';
+import { SectionHeader, PosterSkeleton, ErrorState } from '../components/ui/feedback';
+import type { ContinueWatchingItem } from '../types';
 
-function LoadingGrid() {
+interface HomeData {
+  recent: AnimeCardData[];
+  trending: AnimeCardData[];
+  popular: AnimeCardData[];
+}
+
+function formatPosition(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds || 0));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function ContinueCard({ item }: { item: ContinueWatchingItem }) {
+  const anime = item.anime;
+  const poster = anime?.posterUrl || null;
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-      {Array.from({ length: 12 }).map((_, i) => (
-        <div key={i} className="skeleton aspect-[2/3] rounded-xl" />
-      ))}
-    </div>
+    <Link to={`/watch/${anime.slug}?ep=${item.episodeNumber}`} className="poster-card group w-60 sm:w-72 shrink-0">
+      <div className="aspect-video w-full overflow-hidden relative">
+        {poster ? (
+          <img src={poster} alt={anime.title} loading="lazy" className="!object-cover" />
+        ) : (
+          <div className="poster-fallback">{(anime.title || '?')[0]}</div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-midnight via-midnight/25 to-transparent" />
+        <span className="absolute bottom-2.5 left-2.5 chip chip-accent !text-[0.65rem]">
+          EP {item.episodeNumber}
+        </span>
+      </div>
+      <div className="p-3">
+        <h3 className="font-display text-sm font-semibold text-text-primary line-clamp-1">{anime.title}</h3>
+        <div className="mt-2 progress-track">
+          <div
+            className="progress-fill"
+            style={{
+              width: `${Math.min(100, item.playbackPosition > 0 ? 8 + Math.min(92, (item.playbackPosition / 1500) * 92) : 8)}%`,
+            }}
+          />
+        </div>
+        <p className="mt-1.5 text-[0.7rem] text-text-muted">
+          {item.playbackPosition > 0 ? `Left off at ${formatPosition(item.playbackPosition)}` : 'Just started'}
+          {item.audioLanguage ? ` · ${item.audioLanguage.toUpperCase()}` : ''}
+        </p>
+      </div>
+    </Link>
   );
 }
 
 export function Home() {
-  const [trending, setTrending] = useState<AnimeBrief[]>([]);
-  const [popular, setPopular] = useState<AnimeBrief[]>([]);
-  const [recent, setRecent] = useState<AnimeBrief[]>([]);
+  const { user } = useAuth();
+  const [data, setData] = useState<HomeData>({ recent: [], trending: [], popular: [] });
+  const [continueWatching, setContinueWatching] = useState<ContinueWatchingItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  const load = async () => {
+    setIsLoading(true);
+    setFailed(false);
+    try {
+      // Independent rails: one failing endpoint must never empty the page.
+      const [recentRes, trendingRes, popularRes, cwRes] = await Promise.allSettled([
+        api.getRecentAnime(1, 20),
+        api.getTrending(12),
+        api.getPopular(1, 12),
+        user ? api.getContinueWatching() : Promise.resolve({ ok: true, data: [] }),
+      ]);
+
+      const recent =
+        recentRes.status === 'fulfilled' ? ((recentRes.value.data || []) as AnimeCardData[]) : [];
+      const trending =
+        trendingRes.status === 'fulfilled' && (trendingRes.value.data || []).length > 0
+          ? (trendingRes.value.data as AnimeCardData[])
+          : recent.slice(0, 12);
+      const popular =
+        popularRes.status === 'fulfilled' && (popularRes.value.data || []).length > 0
+          ? (popularRes.value.data as AnimeCardData[])
+          : recent.slice(4, 16);
+      const cw =
+        cwRes.status === 'fulfilled' ? ((cwRes.value.data || []) as ContinueWatchingItem[]) : [];
+
+      setData({ recent: recent.slice(0, 18), trending, popular });
+      setContinueWatching(cw.slice(0, 12));
+      if (recentRes.status === 'rejected' && trendingRes.status === 'rejected') setFailed(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        // Fetch data from multiple endpoints
-        const [recentRes, trendingRes, popularRes] = await Promise.all([
-          api.getRecentAnime(1, 20),
-          api.getTrending(10),
-          api.getPopular(1, 10),
-        ]);
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
-        // Use cached data as fallback
-        const recentData = (recentRes.data || []) as AnimeBrief[];
-        const trendingData = (trendingRes.data || recentData.slice(0, 10)) as AnimeBrief[];
-        const popularData = (popularRes.data || recentData.slice(10, 20)) as AnimeBrief[];
-
-        setTrending(trendingData);
-        setPopular(popularData);
-        setRecent(recentData.slice(0, 12));
-      } catch (error) {
-        console.error('Failed to load homepage data:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadData();
-  }, []);
+  const featured =
+    data.trending.find((a) => a.slug) ||
+    data.recent.find((a) => a.slug) ||
+    data.trending[0] ||
+    data.recent[0] ||
+    null;
+  const featuredBanner =
+    (featured as { background_image?: string; bannerUrl?: string } | null)?.background_image ||
+    (featured as { bannerUrl?: string } | null)?.bannerUrl ||
+    (featured as { poster?: string } | null)?.poster ||
+    null;
+  const featuredHref = featured?.slug
+    ? `/anime/${featured.slug}`
+    : featured?.title
+      ? `/search?q=${encodeURIComponent(featured.title)}`
+      : null;
 
   return (
-    <div className="animate-on-scroll">
-      {/* Hero Section */}
-      <section className="hero-section">
-        <div className="hero-bg" />
-        <div className="hero-bg-pattern" />
-        {/* Decorative elements */}
-        <div className="absolute top-20 left-10 w-72 h-72 bg-accent/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-20 right-10 w-96 h-96 bg-accent/3 rounded-full blur-3xl" />
-        
-        <div className="hero-content">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass mb-6 text-sm text-text-secondary">
-            <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
-            Now Streaming
-          </div>
-          
-          <h1 className="hero-title">
-            Discover Premium Anime
-          </h1>
-          <p className="text-lg text-text-secondary mb-8 text-balance max-w-2xl mx-auto leading-relaxed">
-            Your ultimate destination for the best anime streaming experience.
-            Explore thousands of titles with SUB and DUB options.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              to="/catalog"
-              className="btn btn-primary text-base px-8 py-3 shadow-lg shadow-accent/20"
-            >
-              Browse Catalog
-            </Link>
-            <Link
-              to="/search"
-              className="btn btn-secondary text-base px-8 py-3"
-            >
-              Search Anime
-            </Link>
-          </div>
-          
-          {/* Stats */}
-          <div className="mt-12 flex items-center justify-center gap-8 text-text-muted">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-text-primary">9,949+</div>
-              <div className="text-xs">Anime Titles</div>
-            </div>
-            <div className="w-px h-8 bg-glass-border" />
-            <div className="text-center">
-              <div className="text-2xl font-bold text-text-primary">SUB/DUB</div>
-              <div className="text-xs">Audio Options</div>
-            </div>
-            <div className="w-px h-8 bg-glass-border" />
-            <div className="text-center">
-              <div className="text-2xl font-bold text-text-primary">Free</div>
-              <div className="text-xs">To Watch</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Continue Watching Section (placeholder - shows when user is logged in) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-2xl font-display font-bold text-text-primary">
-              Continue Watching
-            </h2>
-            <p className="text-text-secondary text-sm mt-1">
-              Pick up where you left off
+    <div className="fade-in">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        {/* ---------------- Hero ---------------- */}
+        <section className="hero-section min-h-[420px] sm:min-h-[480px] flex items-end">
+          <div
+            className="hero-bg"
+            style={featuredBanner ? { backgroundImage: `url(${featuredBanner})` } : undefined}
+          />
+          <div className="hero-scrim" />
+          <div className="relative z-10 p-6 sm:p-10 max-w-2xl">
+            <span className="chip chip-accent mb-4">Now streaming</span>
+            <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-text-primary leading-[1.08] tracking-tight">
+              {featured ? featured.title : 'Discover premium anime'}
+            </h1>
+            <p className="mt-4 text-sm sm:text-base text-text-secondary leading-relaxed line-clamp-3 max-w-xl">
+              {(featured as { description?: string } | null)?.description ||
+                'A cinematic home for your next obsession — curated discovery, SUB & DUB playback, and a personal library that remembers where you left off.'}
             </p>
-          </div>
-          <Link
-            to="/catalog"
-            className="btn btn-ghost text-sm text-accent"
-          >
-            View All
-          </Link>
-        </div>
-        
-        {/* Placeholder for Continue Watching - will be populated when auth is connected */}
-        <div className="glass-panel p-8 text-center">
-          <svg
-            viewBox="0 0 24 24"
-            className="w-12 h-12 mx-auto mb-4 text-text-muted"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 6v6l4 2" />
-          </svg>
-          <p className="text-text-secondary">
-            Sign in to see your continue watching list
-          </p>
-          <Link to="/login" className="btn btn-primary mt-4">
-            Sign In
-          </Link>
-        </div>
-      </section>
-
-      {/* Trending Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-              <svg viewBox="0 0 24 24" className="w-5 h-5 text-accent" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-              </svg>
-            </div>
-            <div>
-              <h2 className="text-2xl font-display font-bold text-text-primary">
-                Trending Now
-              </h2>
-              <p className="text-text-secondary text-sm mt-1">
-                Most popular this week
-              </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {featured?.slug && (
+                <Link to={`/watch/${featured.slug}`} className="btn btn-primary btn-lg">
+                  <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                  Start watching
+                </Link>
+              )}
+              {featuredHref && (
+                <Link to={featuredHref} className={`btn btn-lg ${featured?.slug ? 'btn-secondary' : 'btn-primary'}`}>
+                  {featured?.slug ? 'More info' : 'View details'}
+                </Link>
+              )}
+              <Link to="/catalog" className={`btn btn-lg ${featuredHref ? 'btn-ghost' : 'btn-primary'}`}>
+                Browse catalog
+              </Link>
             </div>
           </div>
-          <Link
-            to="/catalog?sort=trending"
-            className="btn btn-ghost text-sm text-accent hidden sm:flex"
-          >
-            View All
-          </Link>
-        </div>
+        </section>
 
-        {isLoading ? (
-          <LoadingGrid />
-        ) : (
-          <AnimeCardGrid className="stagger-children">
-            {trending.map((anime) => (
-              <AnimeCard key={anime.id} anime={anime} />
-            ))}
-          </AnimeCardGrid>
+        {/* ---------------- Continue Watching ---------------- */}
+        {user && continueWatching.length > 0 && (
+          <section className="mt-12">
+            <SectionHeader
+              title="Continue watching"
+              action={<Link to="/profile" className="text-sm text-accent hover:text-accent-hover font-medium">Library →</Link>}
+            />
+            <div className="rail no-scrollbar">
+              {continueWatching.map((item) => (
+                <ContinueCard key={`${item.animeId}-${item.episodeNumber}`} item={item} />
+              ))}
+            </div>
+          </section>
         )}
-      </section>
 
-      {/* Popular Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-silver/20 flex items-center justify-center">
-              <svg viewBox="0 0 24 24" className="w-5 h-5 text-silver" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M10 4l-2-1v-2.5M14 14l-2 1m2-1l-2-1m2 1v2.5M4 7l-2-1v-2.5" />
-              </svg>
-            </div>
-            <div>
-              <h2 className="text-2xl font-display font-bold text-text-primary">
-                Popular Anime
-              </h2>
-              <p className="text-text-secondary text-sm mt-1">
-                Fan favorites
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/catalog?sort=popular"
-            className="btn btn-ghost text-sm text-accent hidden sm:flex"
-          >
-            View All
-          </Link>
-        </div>
-
-        {isLoading ? (
-          <LoadingGrid />
+        {/* ---------------- Rails ---------------- */}
+        {failed ? (
+          <section className="mt-12">
+            <ErrorState
+              title="Couldn't load the catalogue"
+              description="The catalogue service didn't respond. Check your connection and try again."
+              onRetry={load}
+            />
+          </section>
         ) : (
-          <AnimeCardGrid className="stagger-children">
-            {popular.map((anime) => (
-              <AnimeCard key={anime.id} anime={anime} />
-            ))}
-          </AnimeCardGrid>
-        )}
-      </section>
-
-      {/* Recently Updated Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
-              <svg viewBox="0 0 24 24" className="w-5 h-5 text-accent" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div>
-              <h2 className="text-2xl font-display font-bold text-text-primary">
-                Recently Updated
-              </h2>
-              <p className="text-text-secondary text-sm mt-1">
-                New episodes added
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/catalog?sort=recent"
-            className="btn btn-ghost text-sm text-accent hidden sm:flex"
-          >
-            View All
-          </Link>
-        </div>
-
-        {isLoading ? (
-          <LoadingGrid />
-        ) : (
-          <AnimeCardGrid className="stagger-children">
-            {recent.map((anime) => (
-              <AnimeCard key={anime.id} anime={anime} />
-            ))}
-          </AnimeCardGrid>
-        )}
-      </section>
-
-      {/* Genres Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-2xl font-display font-bold text-text-primary">
-              Browse by Genre
-            </h2>
-            <p className="text-text-secondary text-sm mt-1">
-              Find your favorite genre
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          {['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural'].map((genre) => (
-            <Link
-              key={genre}
-              to={`/catalog?genre=${genre}`}
-              className="px-5 py-2.5 text-sm font-medium rounded-full glass-hover transition-all text-text-secondary hover:text-text-primary hover:scale-105"
-            >
-              {genre}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Seasonal Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-2xl font-display font-bold text-text-primary">
-              Seasonal Anime
-            </h2>
-            <p className="text-text-secondary text-sm mt-1">
-              This season&apos;s picks
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-          {['Winter 2026', 'Spring 2026', 'Summer 2026', 'Fall 2026'].map((season) => (
-            <Link
-              key={season}
-              to={`/catalog?season=${season.toLowerCase().split(' ')[0]}`}
-              className="anime-card"
-            >
-              <div className="aspect-[16/9] rounded-xl bg-gradient-to-br from-ocean to-navy flex items-center justify-center relative overflow-hidden">
-                {/* Decorative gradient */}
-                <div className="absolute inset-0 bg-gradient-to-t from-accent/10 to-transparent" />
-                <div className="text-center px-4 relative">
-                  <div className="text-2xl font-bold text-text-primary mb-1">
-                    {season.split(' ')[0]}
-                  </div>
-                  <div className="text-sm text-text-secondary">
-                    {season.split(' ')[1]}
-                  </div>
-                </div>
+          <>
+            <section className="mt-12">
+              <SectionHeader title="Trending now" />
+              <div className="rail no-scrollbar">
+                {isLoading
+                  ? Array.from({ length: 7 }).map((_, i) => <PosterSkeleton key={i} />)
+                  : data.trending.map((a, i) => <AnimeCard key={`${a.slug || a.id || i}-${i}`} anime={a} />)}
               </div>
-            </Link>
-          ))}
-        </div>
-      </section>
+            </section>
+
+            <section className="mt-10">
+              <SectionHeader
+                title="Popular"
+                action={<Link to="/catalog" className="text-sm text-accent hover:text-accent-hover font-medium">View all →</Link>}
+              />
+              <div className="rail no-scrollbar">
+                {isLoading
+                  ? Array.from({ length: 7 }).map((_, i) => <PosterSkeleton key={i} />)
+                  : data.popular.map((a, i) => <AnimeCard key={`${a.slug || a.id || i}-${i}`} anime={a} />)}
+              </div>
+            </section>
+
+            <section className="mt-10">
+              <SectionHeader
+                title="Recently added"
+                action={<Link to="/catalog" className="text-sm text-accent hover:text-accent-hover font-medium">View all →</Link>}
+              />
+              <div className="rail no-scrollbar">
+                {isLoading
+                  ? Array.from({ length: 7 }).map((_, i) => <PosterSkeleton key={i} />)
+                  : data.recent.map((a, i) => <AnimeCard key={`${a.slug || a.id || i}-${i}`} anime={a} />)}
+              </div>
+            </section>
+          </>
+        )}
+      </div>
     </div>
   );
 }

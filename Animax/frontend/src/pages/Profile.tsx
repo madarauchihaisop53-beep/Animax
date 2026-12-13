@@ -1,432 +1,273 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
+import { Spinner, EmptyState, SectionHeader } from '../components/ui/feedback';
+import { AnimeCard, type AnimeCardData } from '../components/anime/AnimeCard';
+import type { ContinueWatchingItem, WatchlistEntry } from '../types';
 
 export function Profile() {
-  const { user, updateProfile, logout } = useAuth();
-  
+  const { user, logout, updateProfile } = useAuth();
+  const navigate = useNavigate();
+
+  // Profile edit
   const [name, setName] = useState(user?.name || '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
-  const [saveError, setSaveError] = useState('');
-  
-  // Password change form
+  const [profileMsg, setProfileMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  // Real password change
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [isChangingPassword, setIsChangingPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState('');
-  const [passwordSuccess, setPasswordSuccess] = useState(false);
-  
-  // Viewing preferences
-  const [defaultLanguage, setDefaultLanguage] = useState<'sub' | 'dub'>('sub');
-  const [autoPlay, setAutoPlay] = useState(true);
-  const [autoContinue, setAutoContinue] = useState(true);
-  
+  const [pwMsg, setPwMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [isChangingPw, setIsChangingPw] = useState(false);
+
+  // Library
+  const [watchlist, setWatchlist] = useState<WatchlistEntry[]>([]);
+  const [continueWatching, setContinueWatching] = useState<ContinueWatchingItem[]>([]);
+  const [isLoadingLibrary, setIsLoadingLibrary] = useState(true);
+
   useEffect(() => {
-    if (user) {
-      setName(user.name || '');
-      setAvatarUrl(user.avatarUrl || '');
-    }
+    if (!user) return;
+    let cancelled = false;
+    setIsLoadingLibrary(true);
+    Promise.allSettled([api.getWatchlist(), api.getContinueWatching()])
+      .then(([wl, cw]) => {
+        if (cancelled) return;
+        if (wl.status === 'fulfilled' && wl.value.ok) setWatchlist(wl.value.data as WatchlistEntry[]);
+        if (cw.status === 'fulfilled' && cw.value.ok) setContinueWatching(cw.value.data as ContinueWatchingItem[]);
+      })
+      .finally(() => !cancelled && setIsLoadingLibrary(false));
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
-    setSaveError('');
-    setSaveSuccess(false);
-
-    try {
-      const result = await updateProfile(name || undefined, avatarUrl || undefined);
-      if (result && result.ok) {
-        setSaveSuccess(true);
-      } else {
-        setSaveError(result?.error || 'Failed to save profile');
-      }
-    } catch (err: any) {
-      setSaveError(err.message || 'Failed to save profile');
-    } finally {
-      setIsSaving(false);
-      setTimeout(() => setSaveSuccess(false), 3000);
-    }
-  };
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPasswordError('');
-    setPasswordSuccess(false);
-
-    if (newPassword !== confirmPassword) {
-      setPasswordError('Passwords do not match');
-      return;
-    }
-
-    if (newPassword.length < 6) {
-      setPasswordError('Password must be at least 6 characters');
-      return;
-    }
-
-    setIsChangingPassword(true);
-
-    try {
-      // This would require a backend endpoint for changing password
-      // For now, we'll simulate success
-      setPasswordSuccess(true);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setTimeout(() => setPasswordSuccess(false), 3000);
-    } catch (err: any) {
-      setPasswordError(err.message || 'Failed to change password');
-    } finally {
-      setIsChangingPassword(false);
-    }
-  };
-
-  const handleLogout = () => {
-    logout();
-  };
 
   if (!user) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-16">
-        <div className="text-center">
-          <p className="text-text-secondary mb-4">Please log in to view your profile.</p>
-          <a href="/login" className="btn btn-primary">Go to Login</a>
-        </div>
+      <div className="fade-in max-w-3xl mx-auto px-4 py-20 text-center">
+        <EmptyState
+          title="You're not signed in"
+          description="Sign in to see your profile, watchlist, and continue-watching list."
+          action={<Link to="/login" className="btn btn-primary">Sign in</Link>}
+        />
       </div>
     );
   }
 
+  const saveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSavingProfile(true);
+    setProfileMsg(null);
+    try {
+      const res = await updateProfile(name.trim() || undefined, avatarUrl.trim() || undefined);
+      if (res.ok) setProfileMsg({ kind: 'ok', text: 'Profile updated.' });
+      else setProfileMsg({ kind: 'err', text: res.error || 'Update failed.' });
+    } catch (err) {
+      setProfileMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Update failed.' });
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const changePw = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwMsg(null);
+    if (newPassword.length < 6) {
+      setPwMsg({ kind: 'err', text: 'New password must be at least 6 characters.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwMsg({ kind: 'err', text: 'New passwords do not match.' });
+      return;
+    }
+    setIsChangingPw(true);
+    try {
+      await api.changePassword(currentPassword, newPassword);
+      setPwMsg({ kind: 'ok', text: 'Password changed successfully.' });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      setPwMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Password change failed.' });
+    } finally {
+      setIsChangingPw(false);
+    }
+  };
+
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-display font-bold text-text-primary">
-          Profile Settings
-        </h1>
-        <p className="text-text-secondary mt-1">
-          Manage your account and preferences
-        </p>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          
-          {/* Profile Information */}
-          <section className="glass-card p-6">
-            <div className="flex items-center gap-4 mb-6">
-              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-ocean to-navy flex items-center justify-center text-2xl font-bold text-text-secondary overflow-hidden">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-text-secondary">{user.name?.charAt(0) || user.email.charAt(0).toUpperCase()}</span>
-                )}
-              </div>
-              <div>
-                <h2 className="font-display font-bold text-text-primary">
-                  {user.name || 'User'}
-                </h2>
-                <p className="text-sm text-text-secondary">{user.email}</p>
-              </div>
-            </div>
-
-            <form onSubmit={handleSaveProfile} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-text-secondary mb-1">
-                  Display Name
-                </label>
-                <input
-                  type="text"
-                  className="input"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Your display name"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-text-secondary mb-1">
-                  Avatar URL
-                </label>
-                <input
-                  type="url"
-                  className="input"
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder="https://example.com/avatar.jpg"
-                />
-                <p className="text-xs text-text-muted mt-1">
-                  Enter a URL to your profile picture
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="btn btn-primary"
-                >
-                  {isSaving ? (
-                    <>
-                      <span className="loading-spinner w-4 h-4 inline-block mr-2" />
-                      Saving...
-                    </>
-                  ) : (
-                    'Save Changes'
-                  )}
-                </button>
-                {saveSuccess && (
-                  <span className="text-success text-sm">Saved successfully!</span>
-                )}
-                {saveError && (
-                  <span className="text-error text-sm">{saveError}</span>
-                )}
-              </div>
-            </form>
-          </section>
-
-          {/* Password Change */}
-          <section className="glass-card p-6">
-            <h3 className="font-display font-semibold text-text-primary mb-4 flex items-center gap-2">
-              <svg viewBox="0 0 24 24" className="w-5 h-5 text-accent" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0110 0v4" />
-              </svg>
-              Change Password
-            </h3>
-
-            <form onSubmit={handleChangePassword} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-1">
-                    Current Password
-                  </label>
-                  <input
-                    type="password"
-                    className="input"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Current password"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-1">
-                    New Password
-                  </label>
-                  <input
-                    type="password"
-                    className="input"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="New password"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-text-secondary mb-1">
-                    Confirm New Password
-                  </label>
-                  <input
-                    type="password"
-                    className="input"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm new password"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <button
-                  type="submit"
-                  disabled={isChangingPassword}
-                  className="btn btn-secondary"
-                >
-                  {isChangingPassword ? 'Processing...' : 'Change Password'}
-                </button>
-                {passwordSuccess && (
-                  <span className="text-success text-sm">Password changed!</span>
-                )}
-                {passwordError && (
-                  <span className="text-error text-sm">{passwordError}</span>
-                )}
-              </div>
-            </form>
-          </section>
-
-          {/* Viewing Preferences */}
-          <section className="glass-card p-6">
-            <h3 className="font-display font-semibold text-text-primary mb-4 flex items-center gap-2">
-              <svg viewBox="0 0 24 24" className="w-5 h-5 text-accent" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
-              </svg>
-              Viewing Preferences
-            </h3>
-
-            <form className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <label className="text-sm font-medium text-text-primary">
-                    Default Audio Language
-                  </label>
-                  <p className="text-xs text-text-muted">
-                    Preferred audio for new anime
-                  </p>
-                </div>
-                <div className="flex rounded-lg border border-glass-border overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setDefaultLanguage('sub')}
-                    className={`px-4 py-2 text-sm transition-all ${
-                      defaultLanguage === 'sub'
-                        ? 'bg-accent text-white'
-                        : 'bg-glass-bg text-text-secondary hover:bg-glass-bg-hover'
-                    }`}
-                  >
-                    SUB
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDefaultLanguage('dub')}
-                    className={`px-4 py-2 text-sm transition-all ${
-                      defaultLanguage === 'dub'
-                        ? 'bg-accent text-white'
-                        : 'bg-glass-bg text-text-secondary hover:bg-glass-bg-hover'
-                    }`}
-                  >
-                    DUB
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div>
-                  <label className="text-sm font-medium text-text-primary">
-                    Auto-Play Next Episode
-                  </label>
-                  <p className="text-xs text-text-muted">
-                    Automatically play next episode
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setAutoPlay(!autoPlay)}
-                  className={`relative w-11 h-6 rounded-full transition-colors ${
-                    autoPlay ? 'bg-accent' : 'bg-glass-bg'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
-                      autoPlay ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div>
-                  <label className="text-sm font-medium text-text-primary">
-                    Auto-Continue Watching
-                  </label>
-                  <p className="text-xs text-text-muted">
-                    Resume from last position
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setAutoContinue(!autoContinue)}
-                  className={`relative w-11 h-6 rounded-full transition-colors ${
-                    autoContinue ? 'bg-accent' : 'bg-glass-bg'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
-                      autoContinue ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-            </form>
-          </section>
-
-          {/* Account Security */}
-          <section className="glass-card p-6">
-            <h3 className="font-display font-semibold text-text-primary mb-4 flex items-center gap-2">
-              <svg viewBox="0 0 24 24" className="w-5 h-5 text-accent" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              </svg>
-              Account Security
-            </h3>
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-lg bg-glass-bg">
-                <div className="flex items-center gap-3">
-                  <svg viewBox="0 0 24 24" className="w-5 h-5 text-success" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span className="text-sm text-text-primary">Two-Factor Authentication</span>
-                </div>
-                <button className="btn btn-ghost text-sm">
-                  Enable
-                </button>
-              </div>
-              <p className="text-xs text-text-muted">
-                Add an extra layer of security to your account.
-              </p>
-            </div>
-          </section>
+    <div className="fade-in max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      {/* ------- Profile header ------- */}
+      <header className="flex items-center gap-5">
+        {user.avatarUrl ? (
+          <img src={user.avatarUrl} alt="" className="w-20 h-20 rounded-2xl object-cover border border-glass-border" />
+        ) : (
+          <div className="w-20 h-20 rounded-2xl bg-accent/15 text-accent font-display text-3xl font-bold flex items-center justify-center border border-glass-border">
+            {(user.name || user.email)[0]?.toUpperCase()}
+          </div>
+        )}
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-text-primary truncate">
+            {user.name || user.email.split('@')[0]}
+          </h1>
+          <p className="text-text-secondary truncate">{user.email}</p>
+          <p className="mt-1 text-xs text-text-muted">
+            Member since {new Date(user.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+          </p>
         </div>
+      </header>
 
-        {/* Sidebar */}
-        <div className="lg:col-span-1 space-y-6">
-          {/* Account Info */}
-          <section className="glass-card p-6">
-            <h3 className="font-display font-semibold text-text-primary mb-4">
-              Account
-            </h3>
-            <div className="text-sm text-text-secondary space-y-3">
-              <div className="flex justify-between">
-                <span>Member since</span>
-                <span className="text-text-primary">
-                  {new Date(user.createdAt).toLocaleDateString()}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>User ID</span>
-                <span className="text-text-primary font-mono text-xs">
-                  {user.id.slice(0, 8)}...
-                </span>
-              </div>
-            </div>
-          </section>
-
-          {/* Danger Zone */}
-          <section className="glass-card p-6 border-red-500/20">
-            <h3 className="font-display font-semibold text-error mb-4 flex items-center gap-2">
-              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M10.29 3.83L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.83a2 2 0 00-3.42 0z" />
-                <line x1="12" y1="9" x2="12" y2="13" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-              Danger Zone
-            </h3>
-
-            <div className="space-y-3">
-              <button
-                onClick={handleLogout}
-                className="w-full btn btn-secondary"
+      {/* ------- Library ------- */}
+      <section className="mt-12">
+        <SectionHeader title="Continue watching" />
+        {isLoadingLibrary ? (
+          <Spinner label="Loading your library…" />
+        ) : continueWatching.length === 0 ? (
+          <EmptyState
+            title="Nothing in progress"
+            description="Start watching something and it will show up here."
+            action={<Link to="/catalog" className="btn btn-secondary">Browse catalog</Link>}
+          />
+        ) : (
+          <div className="rail no-scrollbar">
+            {continueWatching.map((item) => (
+              <Link
+                key={`${item.animeId}-${item.episodeNumber}`}
+                to={`/watch/${item.anime.slug}?ep=${item.episodeNumber}`}
+                className="poster-card w-60 shrink-0"
               >
-                Sign Out
-              </button>
+                <div className="aspect-video relative">
+                  {item.anime.posterUrl ? (
+                    <img src={item.anime.posterUrl} alt={item.anime.title} className="!object-cover" />
+                  ) : (
+                    <div className="poster-fallback">{item.anime.title[0]}</div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-midnight to-transparent" />
+                  <span className="absolute bottom-2 left-2 chip chip-accent !text-[0.65rem]">EP {item.episodeNumber}</span>
+                </div>
+                <div className="p-3">
+                  <h3 className="font-display text-sm font-semibold text-text-primary line-clamp-1">{item.anime.title}</h3>
+                  <p className="mt-1 text-[0.7rem] text-text-muted">
+                    {item.episodeTitle || `Episode ${item.episodeNumber}`}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="mt-10">
+        <SectionHeader title="My watchlist" />
+        {isLoadingLibrary ? (
+          <Spinner label="Loading your library…" />
+        ) : watchlist.length === 0 ? (
+          <EmptyState
+            title="Your watchlist is empty"
+            description="Save titles you want to watch — they'll stay synced to your account."
+            action={<Link to="/catalog" className="btn btn-secondary">Discover anime</Link>}
+          />
+        ) : (
+          <div className="rail no-scrollbar">
+            {watchlist.map((entry) => (
+              <AnimeCard key={entry.id} anime={entry.anime as unknown as AnimeCardData} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* ------- Settings ------- */}
+      <section className="mt-12 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Profile settings */}
+        <form onSubmit={saveProfile} className="glass-card p-6">
+          <h2 className="font-display text-lg font-bold text-text-primary">Profile settings</h2>
+          <p className="mt-1 text-sm text-text-secondary">Update how you appear across Animax.</p>
+
+          {profileMsg && (
+            <div
+              className={`mt-4 p-3 rounded-lg text-sm border ${
+                profileMsg.kind === 'ok'
+                  ? 'bg-success/10 border-success/25 text-success'
+                  : 'bg-error/10 border-error/25 text-error'
+              }`}
+            >
+              {profileMsg.text}
             </div>
-            <p className="text-xs text-text-muted mt-3">
-              Your account will remain active. Sign back in anytime.
-            </p>
-          </section>
+          )}
+
+          <div className="mt-5 space-y-4">
+            <div>
+              <label htmlFor="pf-name" className="form-label">Display name</label>
+              <input id="pf-name" className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="Your name" />
+            </div>
+            <div>
+              <label htmlFor="pf-avatar" className="form-label">Avatar URL</label>
+              <input id="pf-avatar" className="input" value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} maxLength={500} placeholder="https://…" />
+            </div>
+          </div>
+
+          <button type="submit" className="btn btn-primary mt-5" disabled={isSavingProfile}>
+            {isSavingProfile ? 'Saving…' : 'Save changes'}
+          </button>
+        </form>
+
+        {/* Password */}
+        <form onSubmit={changePw} className="glass-card p-6">
+          <h2 className="font-display text-lg font-bold text-text-primary">Change password</h2>
+          <p className="mt-1 text-sm text-text-secondary">Choose a strong password you haven't used before.</p>
+
+          {pwMsg && (
+            <div
+              className={`mt-4 p-3 rounded-lg text-sm border ${
+                pwMsg.kind === 'ok'
+                  ? 'bg-success/10 border-success/25 text-success'
+                  : 'bg-error/10 border-error/25 text-error'
+              }`}
+            >
+              {pwMsg.text}
+            </div>
+          )}
+
+          <div className="mt-5 space-y-4">
+            <div>
+              <label htmlFor="pw-current" className="form-label">Current password</label>
+              <input id="pw-current" type="password" autoComplete="current-password" className="input" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+            </div>
+            <div>
+              <label htmlFor="pw-new" className="form-label">New password</label>
+              <input id="pw-new" type="password" autoComplete="new-password" className="input" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={6} />
+            </div>
+            <div>
+              <label htmlFor="pw-confirm" className="form-label">Confirm new password</label>
+              <input id="pw-confirm" type="password" autoComplete="new-password" className="input" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} />
+            </div>
+          </div>
+
+          <button type="submit" className="btn btn-primary mt-5" disabled={isChangingPw}>
+            {isChangingPw ? 'Updating…' : 'Update password'}
+          </button>
+        </form>
+      </section>
+
+      {/* ------- Session ------- */}
+      <section className="mt-8">
+        <div className="glass-card p-6 flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <h2 className="font-display text-lg font-bold text-text-primary">Session</h2>
+            <p className="mt-1 text-sm text-text-secondary">Sign out of Animax on this device.</p>
+          </div>
+          <button
+            onClick={() => {
+              logout();
+              navigate('/');
+            }}
+            className="btn btn-danger"
+          >
+            Sign out
+          </button>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

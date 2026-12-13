@@ -10,6 +10,7 @@ export interface AnimeBrief {
   id: number;
   title: string;
   titles?: string;
+  alternative?: string;
   native: string;
   slug: string;
   poster: string;
@@ -58,7 +59,8 @@ export interface EpisodeInfo {
   number: number;
   episode_embed_id: string;
   embed_url: {
-    sub: string;
+    sub?: string;
+    dub?: string;
   };
   updated_at: string;
 }

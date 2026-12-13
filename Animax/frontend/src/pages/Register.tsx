@@ -3,114 +3,76 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export function Register() {
+  const { register } = useAuth();
+  const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const { register } = useAuth();
-  const navigate = useNavigate();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match');
+    if (!email.trim() || !password) {
+      setError('Email and password are required.');
       return;
     }
-
     if (password.length < 6) {
-      setError('Password must be at least 6 characters');
+      setError('Password must be at least 6 characters.');
       return;
     }
-
-    setIsLoading(true);
-
+    if (password !== confirm) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setIsSubmitting(true);
     try {
-      await register(email, password, name || undefined);
+      await register(email.trim(), password, name.trim() || undefined);
       navigate('/');
-    } catch (err: any) {
-      setError(err.message || 'Registration failed');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Registration failed. Please try again.');
     } finally {
-      setIsLoading(false);
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-[calc(100vh-200px)] flex items-center justify-center px-4">
+    <div className="fade-in min-h-[70vh] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
-        {/* Logo */}
-        <Link to="/" className="flex items-center justify-center gap-2 mb-8">
-          <svg
-            viewBox="0 0 32 32"
-            className="w-10 h-10"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <rect
-              x="2"
-              y="2"
-              width="28"
-              height="28"
-              rx="6"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="text-accent"
-            />
-            <text
-              x="16"
-              y="20"
-              textAnchor="middle"
-              fill="currentColor"
-              fontSize="14"
-              fontWeight="700"
-              className="text-silver"
-            >
-              A
-            </text>
-          </svg>
-          <span className="font-display text-2xl font-bold text-text-primary">Animax</span>
-        </Link>
+        <div className="text-center mb-8">
+          <h1 className="font-display text-3xl font-bold text-text-primary tracking-tight">Create your account</h1>
+          <p className="mt-2 text-text-secondary">Your library, progress, and watchlist — in one place.</p>
+        </div>
 
-        {/* Card */}
         <div className="glass-card p-8">
-          <h2 className="text-2xl font-display font-bold text-center text-text-primary mb-2">
-            Create Account
-          </h2>
-          <p className="text-text-secondary text-center text-sm mb-6">
-            Join Animax for the best anime experience
-          </p>
-
           {error && (
-            <div className="mb-4 p-3 rounded-lg bg-error/10 border border-error/20 text-error text-sm">
+            <div className="mb-5 p-3.5 rounded-lg bg-error/10 border border-error/25 text-error text-sm" role="alert">
               {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label htmlFor="name" className="block text-sm font-medium text-text-secondary mb-1">
-                Name (optional)
-              </label>
+              <label htmlFor="name" className="form-label">Name <span className="text-text-muted font-normal">(optional)</span></label>
               <input
                 id="name"
                 type="text"
+                autoComplete="name"
                 className="input"
-                placeholder="Your display name"
+                placeholder="How should we call you?"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                maxLength={100}
               />
             </div>
-
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-text-secondary mb-1">
-                Email
-              </label>
+              <label htmlFor="email" className="form-label">Email</label>
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
                 className="input"
                 placeholder="you@example.com"
                 value={email}
@@ -118,14 +80,12 @@ export function Register() {
                 required
               />
             </div>
-
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-text-secondary mb-1">
-                Password
-              </label>
+              <label htmlFor="password" className="form-label">Password</label>
               <input
                 id="password"
                 type="password"
+                autoComplete="new-password"
                 className="input"
                 placeholder="At least 6 characters"
                 value={password}
@@ -134,39 +94,29 @@ export function Register() {
                 minLength={6}
               />
             </div>
-
             <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-text-secondary mb-1">
-                Confirm Password
-              </label>
+              <label htmlFor="confirm" className="form-label">Confirm password</label>
               <input
-                id="confirmPassword"
+                id="confirm"
                 type="password"
+                autoComplete="new-password"
                 className="input"
-                placeholder="Confirm your password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repeat your password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
                 required
+                minLength={6}
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="btn btn-primary w-full py-3 text-base"
-            >
-              {isLoading ? (
-                <span className="loading-spinner w-5 h-5 inline-block mr-2" />
-              ) : null}
-              Create Account
+            <button type="submit" className="btn btn-primary w-full btn-lg" disabled={isSubmitting}>
+              {isSubmitting ? 'Creating account…' : 'Create account'}
             </button>
           </form>
 
           <p className="mt-6 text-center text-sm text-text-secondary">
             Already have an account?{' '}
-            <Link to="/login" className="text-accent hover:underline">
-              Sign In
-            </Link>
+            <Link to="/login" className="text-accent hover:text-accent-hover font-medium">Sign in</Link>
           </p>
         </div>
       </div>

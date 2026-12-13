@@ -102,7 +102,9 @@ export class AnikotoProvider {
       title: ep.title || undefined,
       episodeEmbedId: ep.episode_embed_id,
       subEmbedUrl: ep.embed_url?.sub || undefined,
-      dubEmbedUrl: undefined, // Anikoto currently only provides sub URLs
+      // Anikoto provides dub embed URLs only on episodes that actually have a
+      // dub; keep both when present (verified against the live API shape).
+      dubEmbedUrl: ep.embed_url?.dub || undefined,
     }));
   }
 }

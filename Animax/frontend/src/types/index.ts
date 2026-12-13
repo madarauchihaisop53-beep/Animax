@@ -16,6 +16,8 @@ export interface PaginatedResponse<T> {
   };
 }
 
+export type Pagination = PaginatedResponse<unknown>['pagination'];
+
 // Anime Types
 export interface AnimeBrief {
   id: number;
@@ -129,8 +131,12 @@ export interface EpisodeProgress {
 
 export interface ContinueWatchingItem {
   animeId: string;
+  episodeId?: string;
   episodeNumber: number;
+  episodeTitle?: string | null;
   playbackPosition: number;
+  isCompleted?: boolean;
+  audioLanguage?: string | null;
   lastWatchedAt: string;
   anime: AnimeDetail;
 }

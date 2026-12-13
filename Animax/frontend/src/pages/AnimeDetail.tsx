@@ -1,475 +1,255 @@
-import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import type { AnimeDetail } from '../types';
-
-function LoadingState() {
-  return (
-    <div className="animate-pulse">
-      <div className="skeleton h-4 w-1/3 mb-4" />
-      <div className="skeleton h-12 w-2/3 mb-8" />
-      <div className="skeleton aspect-[16/9] w-full mb-8" />
-      <div className="skeleton h-4 w-1/4 mb-8" />
-      <div className="grid md:grid-cols-2 gap-8">
-        <div className="space-y-4">
-          <div className="skeleton h-4 w-full" />
-          <div className="skeleton h-4 w-5/6" />
-          <div className="skeleton h-4 w-4/6" />
-        </div>
-        <div className="skeleton aspect-[2/3] rounded-xl" />
-      </div>
-    </div>
-  );
-}
+import { Spinner, ErrorState } from '../components/ui/feedback';
+import type { AnimeDetail as AnimeDetailData, Episode, ProgressInfo } from '../types';
 
 export function AnimeDetail() {
   const { slug } = useParams<{ slug: string }>();
   const { user, addToWatchlist, removeFromWatchlist, checkWatchlist } = useAuth();
-  const [anime, setAnime] = useState<AnimeDetail | null>(null);
+
+  const [anime, setAnime] = useState<AnimeDetailData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isInWatchlist, setIsInWatchlist] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'episodes'>('overview');
+  const [failed, setFailed] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const [inWatchlist, setInWatchlist] = useState(false);
+  const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const [resume, setResume] = useState<ProgressInfo | null>(null);
+  const [showFullDesc, setShowFullDesc] = useState(false);
+
+  const load = () => {
+    if (!slug) return;
+    setIsLoading(true);
+    setFailed(false);
+    setNotFound(false);
+    api
+      .getAnimeBySlug(slug)
+      .then((res) => {
+        if (res.ok && res.data) {
+          setAnime(res.data as AnimeDetailData);
+        } else {
+          setNotFound(true);
+        }
+      })
+      .catch((err: Error) => {
+        if (err.message.includes('not found') || err.message.includes('404')) setNotFound(true);
+        else setFailed(true);
+      })
+      .finally(() => setIsLoading(false));
+  };
+
+  useEffect(load, [slug]);
 
   useEffect(() => {
-    const loadAnime = async () => {
-      try {
-        const response = await api.getAnimeBySlug(slug!);
-        if (response.ok && response.data) {
-          const data = response.data as AnimeDetail;
-          setAnime(data);
-
-          // Check watchlist status for authenticated users
-          if (user && data.id) {
-            const watchlistCheck = await checkWatchlist(data.id);
-            setIsInWatchlist(watchlistCheck);
-          }
-        }
-      } catch (error) {
-        console.error('Failed to load anime:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    if (slug) {
-      loadAnime();
-    }
-  }, [slug, user]);
-
-  const handleToggleWatchlist = async () => {
     if (!anime || !user) return;
+    let cancelled = false;
+    checkWatchlist(anime.id).then((v) => !cancelled && setInWatchlist(v)).catch(() => {});
+    api
+      .getProgress(anime.id)
+      .then((res) => {
+        if (!cancelled && res.ok && res.data) setResume(res.data as ProgressInfo);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [anime, user, checkWatchlist]);
 
+  const toggleWatchlist = async () => {
+    if (!anime || !user || watchlistBusy) return;
+    setWatchlistBusy(true);
     try {
-      if (isInWatchlist) {
+      if (inWatchlist) {
         await removeFromWatchlist(anime.id);
-        setIsInWatchlist(false);
+        setInWatchlist(false);
       } else {
         await addToWatchlist(anime.id);
-        setIsInWatchlist(true);
+        setInWatchlist(true);
       }
-    } catch (error) {
-      console.error('Failed to toggle watchlist:', error);
+    } catch {
+      // keep current state on failure
+    } finally {
+      setWatchlistBusy(false);
     }
   };
 
-  if (isLoading) {
-    return <LoadingState />;
-  }
+  if (isLoading) return <Spinner size={48} label="Loading series…" />;
 
-  if (!anime) {
+  if (notFound) {
     return (
-      <div className="text-center py-16">
-        <div className="glass-panel inline-flex p-4 mb-6">
-          <svg
-            viewBox="0 0 24 24"
-            className="w-16 h-16 mx-auto text-text-muted"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M16 16s-1.5-2-4-2-4 2-4 2M9 9V5a1 1 0 011-1h2a1 1 0 011 1v4" />
-            <path d="M5 14a7 7 0 0114 0v2" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-display font-semibold text-text-primary mb-2">
-          Anime not found
-        </h2>
-        <p className="text-text-secondary mb-4">
-          The anime you&apos;re looking for doesn&apos;t exist or has been removed.
-        </p>
-        <div className="flex gap-3 justify-center">
-          <Link to="/catalog" className="btn btn-primary">
-            Browse Catalog
-          </Link>
-          <Link to="/search" className="btn btn-secondary">
-            Search Anime
-          </Link>
+      <div className="max-w-3xl mx-auto px-4 py-16">
+        <ErrorState
+          title="Not in the catalogue yet"
+          description="This title hasn't been indexed. Browse the catalog — listing a title adds it automatically — then open it from there."
+          onRetry={load}
+        />
+        <div className="text-center mt-6">
+          <Link to="/catalog" className="btn btn-primary">Browse catalog</Link>
         </div>
       </div>
     );
   }
 
-  const episodeCount = anime.episodes?.length || 0;
-  const genres = anime.genres.map(g => g.name);
-  const studios = anime.studios.map(s => s.name);
-  const types = anime.types.map(t => t.name);
-  const typeLabel = types[0]?.toLowerCase() || 'tv';
-  const isMovie = types.includes('Movie');
+  if (failed || !anime) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16">
+        <ErrorState onRetry={load} description="Couldn't load this series." />
+      </div>
+    );
+  }
+
+  const episodes: Episode[] = anime.episodes || [];
+  const banner = anime.bannerUrl || anime.posterUrl || null;
+  const resumeEpisode = resume && resume.latestEpisode > 0 ? resume.latestEpisode : null;
+  const playHref = resumeEpisode ? `/watch/${anime.slug}?ep=${resumeEpisode}` : `/watch/${anime.slug}`;
 
   return (
-    <div className="animate-on-scroll">
-      {/* Hero Banner */}
-      <section className="relative">
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage: anime.bannerUrl
-              ? `url(${anime.bannerUrl})`
-              : 'linear-gradient(135deg, var(--color-navy), var(--color-ocean))',
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-midnight via-midnight/90 to-transparent" />
-        
-        {/* Decorative elements */}
-        <div className="absolute top-0 left-0 w-64 h-64 bg-accent/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 right-0 w-48 h-48 bg-accent/3 rounded-full blur-3xl" />
+    <div className="fade-in">
+      {/* -------- Banner -------- */}
+      <div className="relative h-[280px] sm:h-[380px] overflow-hidden">
+        {banner ? (
+          <img src={banner} alt="" className="w-full h-full object-cover object-top opacity-70" />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-ocean via-navy to-midnight" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-midnight via-midnight/70 to-midnight/20" />
+        <div className="absolute inset-0 bg-gradient-to-r from-midnight/90 via-transparent to-transparent" />
+      </div>
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Breadcrumb */}
-          <nav className="flex items-center gap-2 text-sm text-text-secondary mb-6">
-            <Link to="/" className="hover:text-text-primary transition-colors">Home</Link>
-            <span>/</span>
-            <Link to="/catalog" className="hover:text-text-primary transition-colors">Catalog</Link>
-            <span>/</span>
-            <span className="text-text-primary truncate max-w-xs">{anime.title}</span>
-          </nav>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* -------- Main info -------- */}
+        <div className="flex flex-col md:flex-row gap-8 -mt-28 sm:-mt-32 relative z-10">
+          {/* Poster */}
+          <div className="w-44 sm:w-56 shrink-0 mx-auto md:mx-0">
+            <div className="poster-card">
+              <div className="aspect-[2/3]">
+                {anime.posterUrl ? (
+                  <img src={anime.posterUrl} alt={anime.title} />
+                ) : (
+                  <div className="poster-fallback">{anime.title[0]}</div>
+                )}
+              </div>
+            </div>
+          </div>
 
-          {/* Title */}
-          <div className="mb-4">
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-display font-bold text-text-primary mb-3">
+          {/* Text */}
+          <div className="flex-1 min-w-0 pt-2">
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-text-primary leading-tight tracking-tight">
               {anime.title}
             </h1>
+            {anime.nativeTitle && <p className="mt-1.5 text-text-secondary">{anime.nativeTitle}</p>}
 
-            {anime.nativeTitle && (
-              <p className="text-lg text-text-secondary">{anime.nativeTitle}</p>
-            )}
-          </div>
+            {/* Meta chips */}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {anime.score && Number(anime.score) > 0 && <span className="chip chip-accent">★ {Number(anime.score).toFixed(1)}</span>}
+              {anime.year && <span className="chip">{anime.year}</span>}
+              {anime.status && <span className="chip">{anime.status}</span>}
+              {anime.episodeCount && <span className="chip">{anime.episodeCount} episodes</span>}
+              {anime.season && <span className="chip">{anime.season}</span>}
+              {(anime.genres || []).slice(0, 5).map((g) => (
+                <span key={g.id || g.name} className="chip">{g.name}</span>
+              ))}
+            </div>
 
-          {anime.alternativeTitle && (
-            <p className="text-text-muted mb-4 text-sm max-w-2xl">
-              Also known as: {anime.alternativeTitle}
-            </p>
-          )}
-
-          {/* Metadata Badges */}
-          <div className="flex flex-wrap gap-2.5">
-            {genres.map((genre) => (
-              <Link
-                key={genre}
-                to={`/catalog?genre=${genre}`}
-                className="px-4 py-2 text-sm rounded-full bg-glass-bg text-text-secondary border border-glass-border hover:bg-accent/20 hover:text-accent transition-all"
-              >
-                {genre}
+            {/* Actions */}
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link to={playHref} className="btn btn-primary btn-lg">
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+                {resumeEpisode ? `Resume · EP ${resumeEpisode}` : 'Start watching'}
               </Link>
-            ))}
-            <span className="px-4 py-2 text-sm rounded-full bg-glass-bg text-text-secondary border border-glass-border capitalize">
-              {typeLabel}
-            </span>
-            {anime.year && (
-              <span className="px-4 py-2 text-sm rounded-full bg-glass-bg text-text-secondary border border-glass-border">
-                {anime.year}
-              </span>
-            )}
-            {anime.season && (
-              <span className="px-4 py-2 text-sm rounded-full bg-glass-bg text-text-secondary border border-glass-border capitalize">
-                {anime.season}
-              </span>
-            )}
-            {anime.score && (
-              <span className="px-4 py-2 text-sm rounded-full bg-accent/20 text-accent border border-accent/30 font-medium">
-                Score: {anime.score}
-              </span>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid md:grid-cols-[320px_1fr] gap-8">
-          {/* Left Column - Poster & Actions */}
-          <div className="flex flex-col gap-6">
-            {/* Poster */}
-            <div className="anime-card">
-              <div className="anime-card-image">
-                <img
-                  src={anime.posterUrl || 'https://via.placeholder.com/300x450?text=No+Image'}
-                  alt={anime.title}
-                />
-                {/* Status indicator */}
-                {anime.status === 'Currently Airing' && (
-                  <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2 py-1 rounded-md bg-accent/90 text-white text-xs font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                    Airing
-                  </div>
-                )}
-                <div className="anime-card-type">{isMovie ? 'Movie' : typeLabel}</div>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="glass-panel p-5">
-              <div className="flex flex-col gap-3">
-                <Link
-                  to={`/watch/${anime.slug}`}
-                  className="btn btn-primary w-full text-center py-3"
-                >
-                  <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor">
-                    <path d="M8 5v14l11-7z" />
-                  </svg>
-                  Watch Now
-                </Link>
-                <button
-                  onClick={handleToggleWatchlist}
-                  className={`btn w-full text-center py-3 ${
-                    isInWatchlist 
-                      ? 'bg-accent/10 text-accent border-accent/30 hover:bg-accent/20' 
-                      : 'btn-secondary'
-                  }`}
-                >
-                  <svg viewBox="0 0 24 24" className="w-5 h-5" fill={isInWatchlist ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
-                    <path d="M12 4v16m8-8H4" />
-                  </svg>
-                  {isInWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
-                </button>
-              </div>
-              
-              {/* Quick Info */}
-              <div className="mt-4 pt-4 border-t border-glass-border grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <div className="text-text-muted text-xs mb-1">Episodes</div>
-                  <div className="text-text-primary font-medium">{anime.episodeCount || 'Unknown'}</div>
-                </div>
-                <div>
-                  <div className="text-text-muted text-xs mb-1">Status</div>
-                  <div className="text-text-primary font-medium capitalize">{anime.status || 'Unknown'}</div>
-                </div>
-                <div>
-                  <div className="text-text-muted text-xs mb-1">Year</div>
-                  <div className="text-text-primary font-medium">{anime.year || 'Unknown'}</div>
-                </div>
-                <div>
-                  <div className="text-text-muted text-xs mb-1">Source</div>
-                  <div className="text-text-primary font-medium capitalize">{anime.source || 'Unknown'}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column - Details & Episodes */}
-          <div className="flex flex-col gap-6">
-            {/* Tabs */}
-            <div className="flex gap-1 border-b border-glass-border pb-2">
-              <button
-                onClick={() => setActiveTab('overview')}
-                className={`px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === 'overview'
-                    ? 'border-accent text-accent'
-                    : 'border-transparent text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                Overview
-              </button>
-              <button
-                onClick={() => setActiveTab('episodes')}
-                className={`px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === 'episodes'
-                    ? 'border-accent text-accent'
-                    : 'border-transparent text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                Episodes ({episodeCount})
-              </button>
-            </div>
-
-            {/* Overview Tab */}
-            {activeTab === 'overview' && (
-              <div className="flex flex-col gap-6 pt-2">
-                {/* Synopsis */}
-                <div>
-                  <h3 className="text-lg font-display font-semibold text-text-primary mb-3 flex items-center gap-2">
-                    <svg viewBox="0 0 24 24" className="w-5 h-5 text-accent" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M7 8h10M7 12h10M7 16h6" />
-                    </svg>
-                    Synopsis
-                  </h3>
-                  <div className="glass-panel p-5">
-                    <p className="text-text-secondary leading-relaxed">
-                      {anime.description || 'No description available for this anime.'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Details Grid */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="glass-panel p-4">
-                    <h4 className="text-xs font-medium text-text-muted uppercase tracking-wide mb-2 flex items-center gap-1">
-                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                        <circle cx="12" cy="12" r="10" />
-                        <path d="M12 6v6l4 2" />
+              {user && (
+                <button onClick={toggleWatchlist} disabled={watchlistBusy} className="btn btn-secondary btn-lg">
+                  {inWatchlist ? (
+                    <>
+                      <svg viewBox="0 0 24 24" className="w-5 h-5 text-success" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="m5 12 5 5L20 7" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
-                      Status
-                    </h4>
-                    <p className="text-text-primary">{anime.status || 'Unknown'}</p>
-                  </div>
-                  <div className="glass-panel p-4">
-                    <h4 className="text-xs font-medium text-text-muted uppercase tracking-wide mb-2 flex items-center gap-1">
-                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-                        <path d="M14 2v6h6" />
+                      In watchlist
+                    </>
+                  ) : (
+                    <>
+                      <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M12 5v14m-7-7h14" strokeLinecap="round" />
                       </svg>
-                      Episodes
-                    </h4>
-                    <p className="text-text-primary">
-                      {anime.episodeCount || 'Unknown'} episodes
-                    </p>
-                  </div>
-                  <div className="glass-panel p-4">
-                    <h4 className="text-xs font-medium text-text-muted uppercase tracking-wide mb-2 flex items-center gap-1">
-                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-                      </svg>
-                      Source
-                    </h4>
-                    <p className="text-text-primary capitalize">
-                      {anime.source || 'Unknown'}
-                    </p>
-                  </div>
-                  {anime.duration && (
-                    <div className="glass-panel p-4">
-                      <h4 className="text-xs font-medium text-text-muted uppercase tracking-wide mb-2 flex items-center gap-1">
-                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                          <circle cx="12" cy="12" r="10" />
-                          <path d="M12 6v6l4 2" />
-                        </svg>
-                        Duration
-                      </h4>
-                      <p className="text-text-primary">{anime.duration} min</p>
-                    </div>
+                      Add to watchlist
+                    </>
                   )}
-                </div>
+                </button>
+              )}
+            </div>
 
-                {/* Studios */}
-                {studios.length > 0 && (
-                  <div className="glass-panel p-4">
-                    <h4 className="text-xs font-medium text-text-muted uppercase tracking-wide mb-3 flex items-center gap-1">
-                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                        <rect x="3" y="3" width="18" height="18" rx="2" />
-                        <path d="M9 3v18M15 9h3M15 15h3" />
-                      </svg>
-                      Studios
-                    </h4>
-                    <div className="flex flex-wrap gap-2">
-                      {studios.map((studio) => (
-                        <span
-                          key={studio}
-                          className="px-3 py-1.5 text-sm rounded-lg bg-glass-bg text-text-secondary border border-glass-border"
-                        >
-                          {studio}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Genres */}
-                {genres.length > 1 && (
-                  <div className="glass-panel p-4">
-                    <h4 className="text-xs font-medium text-text-muted uppercase tracking-wide mb-3 flex items-center gap-1">
-                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                      </svg>
-                      Genres
-                    </h4>
-                    <div className="flex flex-wrap gap-2">
-                      {genres.map((genre) => (
-                        <Link
-                          key={genre}
-                          to={`/catalog?genre=${genre}`}
-                          className="px-3 py-1.5 text-sm rounded-lg bg-glass-bg text-accent border border-glass-border hover:bg-accent/20 transition-colors"
-                        >
-                          {genre}
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
+            {/* Description */}
+            {anime.description && (
+              <div className="mt-6 max-w-3xl">
+                <p className={`text-text-secondary leading-relaxed ${showFullDesc ? '' : 'line-clamp-3'}`}>
+                  {anime.description}
+                </p>
+                {anime.description.length > 220 && (
+                  <button
+                    onClick={() => setShowFullDesc((v) => !v)}
+                    className="mt-2 text-sm font-medium text-accent hover:text-accent-hover"
+                  >
+                    {showFullDesc ? 'Show less' : 'Read more'}
+                  </button>
                 )}
               </div>
             )}
 
-            {/* Episodes Tab */}
-            {activeTab === 'episodes' && (
-              <div className="pt-2">
-                {episodeCount > 0 ? (
-                  <div className="flex flex-col gap-2">
-                    {anime.episodes.map((episode) => (
-                      <Link
-                        key={episode.id}
-                        to={`/watch/${anime.slug}?ep=${episode.number}`}
-                        className="flex items-center gap-4 p-4 rounded-xl glass-hover transition-all group"
-                      >
-                        <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-ocean to-navy flex items-center justify-center text-accent font-bold text-xl shadow-lg shadow-ocean/20">
-                          {episode.number}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <h4 className="font-medium text-text-primary truncate">
-                              {episode.title || `Episode ${episode.number}`}
-                            </h4>
-                            {episode.subEmbedUrl && (
-                              <span className="px-2 py-0.5 text-xs rounded bg-accent/20 text-accent font-medium">SUB</span>
-                            )}
-                            {episode.dubEmbedUrl && (
-                              <span className="px-2 py-0.5 text-xs rounded bg-silver/20 text-silver font-medium">DUB</span>
-                            )}
-                          </div>
-                          {episode.jpTitle && episode.title !== episode.jpTitle && (
-                            <p className="text-xs text-text-muted mt-0.5 truncate">
-                              {episode.jpTitle}
-                            </p>
-                          )}
-                        </div>
-                        <div className="text-text-muted opacity-0 group-hover:opacity-100 transition-opacity">
-                          <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M9 5l7 7-7 7" />
-                          </svg>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="glass-panel p-8 text-center">
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="w-12 h-12 mx-auto mb-4 text-text-muted"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    >
-                      <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
-                      <path d="M14 2v6h6M12 18v-6M9 15h6" />
-                    </svg>
-                    <p className="text-text-secondary">
-                      No episodes available yet.
-                    </p>
-                  </div>
-                )}
-              </div>
+            {/* Studios */}
+            {(anime.studios || []).length > 0 && (
+              <p className="mt-4 text-sm text-text-muted">
+                Studio: {(anime.studios || []).map((s) => s.name).join(', ')}
+              </p>
             )}
           </div>
         </div>
+
+        {/* -------- Episodes -------- */}
+        <section className="mt-12">
+          <div className="flex items-end justify-between gap-4 mb-5">
+            <h2 className="font-display text-2xl font-bold text-text-primary">Episodes</h2>
+            <span className="text-sm text-text-secondary">{episodes.length} available</span>
+          </div>
+
+          {episodes.length === 0 ? (
+            <div className="glass-card p-8 text-center text-text-secondary">
+              Episode data is still syncing — refresh in a moment.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {episodes.map((ep) => {
+                const watched = resume ? ep.number <= (resume.latestEpisode || 0) : false;
+                return (
+                  <Link
+                    key={ep.id || ep.number}
+                    to={`/watch/${anime.slug}?ep=${ep.number}`}
+                    className={`episode-item glass ${watched ? 'opacity-80' : ''}`}
+                  >
+                    <span className="w-11 h-11 rounded-lg bg-accent/10 text-accent font-display font-bold flex items-center justify-center shrink-0">
+                      {ep.number}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-medium text-text-primary truncate">
+                        {ep.title || `Episode ${ep.number}`}
+                      </span>
+                      <span className="mt-0.5 flex items-center gap-1.5">
+                        {ep.subEmbedUrl && <span className="chip chip-success !px-1.5 !py-0 !text-[0.6rem]">SUB</span>}
+                        {ep.dubEmbedUrl && <span className="chip chip-accent !px-1.5 !py-0 !text-[0.6rem]">DUB</span>}
+                        {watched && <span className="text-[0.65rem] text-text-muted">watched</span>}
+                      </span>
+                    </span>
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 text-text-muted shrink-0" fill="currentColor">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );
