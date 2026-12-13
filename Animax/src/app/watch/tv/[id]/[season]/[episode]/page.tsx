@@ -4,6 +4,7 @@ import { getTvDetails, getTvSeason, TmdbError, yearOf } from "@/lib/tmdb";
 import { resolveTvEpisode } from "@/lib/stream-resolver";
 import { episodeLabel } from "@/lib/format";
 import { WatchDataRegistrar } from "@/components/player/WatchSurface";
+import { StreamWarmer } from "@/components/player/StreamWarmer";
 
 export const dynamic = "force-dynamic";
 
@@ -47,8 +48,22 @@ export default async function WatchTvEpisodePage({ params }: Props) {
     episodeNumber,
   }).catch(() => null);
 
+  const nextEp = seasonData?.episodes.find((e) => e.episode_number === episodeNumber + 1) ?? null;
+
   return (
-    <WatchDataRegistrar
+    <>
+      {/* Pre-resolve the next episode's stream while this one plays. */}
+      {nextEp && (
+        <StreamWarmer
+          tv={show.id}
+          season={seasonNumber}
+          episode={nextEp.episode_number}
+          title={show.name}
+          originalTitle={show.original_name}
+          year={show.first_air_date ? show.first_air_date.slice(0, 4) : null}
+        />
+      )}
+      <WatchDataRegistrar
       media={{ id: show.id, mediaType: "tv", season: seasonNumber, episode: episodeNumber }}
       title={show.name}
       subtitle={ep?.name || episodeLabel(seasonNumber, episodeNumber)}
@@ -70,5 +85,6 @@ export default async function WatchTvEpisodePage({ params }: Props) {
       seasonData={seasonData}
       stream={stream ? { embedId: stream.embedId, sub: stream.langs.sub, dub: stream.langs.dub } : null}
     />
+    </>
   );
 }

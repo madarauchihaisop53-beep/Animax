@@ -6,6 +6,7 @@ import { imageUrl } from "@/lib/images";
 import { formatRating, formatRuntime } from "@/lib/format";
 import { WatchlistButton } from "@/components/content/WatchlistButton";
 import { MoviePlayButton } from "@/components/content/PlayButtons";
+import { StreamWarmer } from "@/components/player/StreamWarmer";
 
 export const revalidate = 3600;
 
@@ -43,6 +44,8 @@ export default async function MovieDetailsPage({ params }: Props) {
   const genres = movie.genres.map((g) => g.name);
 
   return (
+    <>
+    <StreamWarmer movie={movie.title} originalTitle={movie.original_title} year={movie.release_date ? movie.release_date.slice(0, 4) : null} />
     <div className="pb-14">
       <section className="relative">
         <div className="absolute inset-x-0 top-0 h-[44vh] min-h-[300px] overflow-hidden">
@@ -112,5 +115,6 @@ export default async function MovieDetailsPage({ params }: Props) {
         </div>
       </section>
     </div>
+    </>
   );
 }

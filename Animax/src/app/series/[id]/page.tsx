@@ -7,6 +7,7 @@ import { formatRating, formatRuntime } from "@/lib/format";
 import { WatchlistButton } from "@/components/content/WatchlistButton";
 import { SeriesPlayButtons } from "@/components/content/PlayButtons";
 import { SeasonsSection } from "@/components/content/SeasonsSection";
+import { StreamWarmer } from "@/components/player/StreamWarmer";
 
 export const revalidate = 3600;
 
@@ -55,6 +56,8 @@ export default async function SeriesDetailsPage({ params }: Props) {
   const runtime = show.episode_run_time?.[0] ?? null;
 
   return (
+    <>
+    <StreamWarmer tv={show.id} season={1} episode={1} title={show.name} originalTitle={show.original_name} year={show.first_air_date ? show.first_air_date.slice(0, 4) : null} />
     <div className="pb-14">
       <section className="relative">
         {/* Backdrop band behind the hero — fixed height so short content never
@@ -149,5 +152,6 @@ export default async function SeriesDetailsPage({ params }: Props) {
         />
       </div>
     </div>
+    </>
   );
 }

@@ -72,12 +72,21 @@ export function MegaPlayPlayer({
   // non-blocking toast that dismisses itself the moment playback ticks arrive.
   const loadedRef = useRef(false);
   const sawTimeRef = useRef(false);
+  // Rebuffering detector: position frozen while ticks keep arriving.
+  const stuckSinceRef = useRef<number | null>(null);
+  const lastPosRef = useRef(0);
+  const [slowHint, setSlowHint] = useState(false);
+  const hintDismissedRef = useRef(false);
   useEffect(() => {
     setLoaded(false);
     setFailed(false);
     setErrored(false);
     loadedRef.current = false;
     sawTimeRef.current = false;
+    stuckSinceRef.current = null;
+    lastPosRef.current = 0;
+    setSlowHint(false);
+    hintDismissedRef.current = false;
   }, [src]);
 
   const retry = useCallback(() => {
@@ -102,6 +111,22 @@ export function MegaPlayPlayer({
       if (ev.kind === "time") {
         sawTimeRef.current = true;
         setErrored(false); // playback is alive — dismiss any hint toast
+        // Stall detection (for the quality hint only — never fake controls).
+        if (ev.percent > 0 && ev.percent < 95) {
+          if (ev.time <= lastPosRef.current + 0.15) {
+            if (stuckSinceRef.current === null) stuckSinceRef.current = Date.now();
+            else if (
+              !hintDismissedRef.current &&
+              Date.now() - stuckSinceRef.current > 8000
+            ) {
+              setSlowHint(true);
+            }
+          } else {
+            stuckSinceRef.current = null;
+            setSlowHint(false);
+          }
+        }
+        lastPosRef.current = ev.time;
         h.onProgress?.({ currentTime: ev.time, duration: ev.duration, percent: ev.percent });
       } else if (ev.kind === "watching-log") {
         sawTimeRef.current = true;
@@ -147,7 +172,7 @@ export function MegaPlayPlayer({
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-[0_24px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10">
       {/* Warm up the provider and its media CDN before the iframe starts. */}
-      <link rel="preconnect" href="https://megaplay.buzz" crossOrigin="anonymous" />
+      <link rel="preconnect" href="https://megaplay.buzz" />
       <link rel="dns-prefetch" href="https://megaplay.buzz" />
       <iframe
         key={`${src}::${attempt}`}
@@ -156,9 +181,28 @@ export function MegaPlayPlayer({
         onLoad={() => { setLoaded(true); loadedRef.current = true; }}
         allow="autoplay; fullscreen; encrypted-media; picture-in-picture; screen-wake-lock; accelerometer; gyroscope"
         allowFullScreen
-        referrerPolicy="origin"
         className="absolute inset-0 h-full w-full border-0"
       />
+
+      {slowHint && !failed && (
+        <div className="absolute left-4 top-4 z-10 flex max-w-[340px] items-start gap-2 rounded-2xl border border-star/40 bg-black/85 px-4 py-2.5 text-xs font-semibold text-star backdrop-blur">
+          <span className="flex-1 leading-snug">
+            Buffering a lot? Tap the player, open its settings (gear) and pick a
+            lower quality — it loads much faster on slow connections.
+          </span>
+          <button
+            data-tv-focus
+            aria-label="Dismiss hint"
+            onClick={() => {
+              hintDismissedRef.current = true;
+              setSlowHint(false);
+            }}
+            className="shrink-0 rounded-full border border-star/50 px-2 py-0.5 text-[11px] font-bold text-star hover:bg-star hover:text-black"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {errored && !failed && (
         <div className="absolute right-4 top-4 z-10 flex max-w-[320px] items-center gap-2 rounded-2xl border border-star/40 bg-black/85 px-4 py-2.5 text-xs font-semibold text-star backdrop-blur">
