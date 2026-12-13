@@ -44,3 +44,40 @@ export function formatClock(seconds?: number | null): string {
 export function episodeLabel(episode: number): string {
   return `Ep ${episode}`;
 }
+
+/**
+ * Anikoto often returns placeholder titles ("Episode 12", "Ep 12", "第12话",
+ * or just "12") equal to the number. Return a display title and whether the
+ * source title was a placeholder, so lists never show "Ep 12 Episode 12".
+ */
+export function episodeDisplayTitle(
+  title: string | null | undefined,
+  number: number,
+): { title: string; generic: boolean } {
+  const raw = (title ?? "").trim();
+  const candidates = [
+    `episode ${number}`,
+    `episode ${number}.`,
+    `ep ${number}`,
+    `ep ${number}.`,
+    `ep. ${number}`,
+    `#${number}`,
+    `${number}`,
+    `第${number}话`,
+    `第${number}話`,
+  ];
+  if (!raw || candidates.includes(raw.toLowerCase())) {
+    return { title: `Episode ${number}`, generic: true };
+  }
+  return { title: raw, generic: false };
+}
+
+/** Anikoto's `aired` can be "Oct 4, 2026 to ?" — drop unknown ranges. */
+export function cleanAired(aired?: string | null): string {
+  const raw = (aired ?? "").trim();
+  if (!raw || raw === "?" || raw.toLowerCase() === "tba") return "";
+  return raw
+    .replace(/\s+to\s+(\?|tba|unknown)\s*$/i, "")
+    .replace(/\s*(\?|tba)\s*$/i, "")
+    .trim();
+}

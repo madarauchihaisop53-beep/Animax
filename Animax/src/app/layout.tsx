@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   description:
     "Animax is a personal anime streaming site: discover series with rich catalog data and play them through the MegaPlay embedded player. Optimized for Smart TVs, phones, tablets and desktops.",
   applicationName: SITE_NAME,
-  keywords: ["streaming", "movies", "tv shows", "smart tv", "cinema", "personal"],
+  keywords: ["anime", "streaming", "watch anime", "smart tv", "personal"],
 };
 
 export const viewport: Viewport = {

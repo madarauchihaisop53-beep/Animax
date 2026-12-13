@@ -64,8 +64,27 @@ export default function SearchPage() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    inputRef.current?.focus();
+    const q = new URLSearchParams(window.location.search).get("q")?.trim();
+    if (q) {
+      setQuery(q);
+      inputRef.current?.select();
+    } else {
+      inputRef.current?.focus();
+    }
   }, []);
+
+  // Keep the query shareable via ?q= (silent URL update, no navigation).
+  const urlSynced = useRef(false);
+  useEffect(() => {
+    if (!urlSynced.current) {
+      urlSynced.current = true;
+      return;
+    }
+    const url = new URL(window.location.href);
+    if (query.trim()) url.searchParams.set("q", query.trim());
+    else url.searchParams.delete("q");
+    window.history.replaceState(null, "", url.toString());
+  }, [query]);
 
   // Pool initial catalog pages (and more on demand).
   useEffect(() => {

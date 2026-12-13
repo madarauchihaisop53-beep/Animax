@@ -35,9 +35,30 @@ export default async function HomePage() {
 
   const featuredGenres = featured ? rowGenres(featured.terms_by_type) : [];
 
+  // Row curation: Top Rated keeps its true ranking (like every streaming
+  // home); the derived rows avoid re-showing cards from earlier rows so the
+  // page doesn't look copy-pasted. Rows backfill if a filter is thin.
+  const seen = new Set<number>();
+  const takeRow = (items: AnikotoRow[], n = 18): AnikotoRow[] => {
+    const out: AnikotoRow[] = [];
+    for (const it of items) {
+      if (out.length >= n) break;
+      if (seen.has(it.id)) continue;
+      seen.add(it.id);
+      out.push(it);
+    }
+    return out;
+  };
+
+  const recentRow = takeRow(p1.data);
   const topRated = [...unique].sort((a, b) => scoreOf(b) - scoreOf(a));
+  const topRow = topRated.slice(0, 18);
+  for (const it of topRow) seen.add(it.id);
   const airing = unique.filter((r) => r.status === "Currently Airing");
-  const finished = unique.filter((r) => r.status === "Finished Airing");
+  const airingRow = takeRow(airing);
+  const finished = unique.filter((r) => /^(finished airing|completed)$/i.test(r.status ?? ""));
+  const finishedRow = takeRow(finished);
+  const exploreRow = takeRow([...p2.data, ...p3.data]);
 
   return (
     <div className="pb-10">
@@ -55,12 +76,12 @@ export default async function HomePage() {
 
         <RowSection
           title="Recently Updated"
-          items={toCardItems(p1.data.slice(0, 18))}
+          items={toCardItems(recentRow)}
           seeAllHref="/anime"
         />
         <RowSection
           title="Top Rated"
-          items={toCardItems(topRated.slice(0, 18))}
+          items={toCardItems(topRow)}
           seeAllHref="/anime"
         />
 
@@ -69,20 +90,20 @@ export default async function HomePage() {
         {airing.length > 0 && (
           <RowSection
             title="Currently Airing"
-            items={toCardItems(airing.slice(0, 18))}
+            items={toCardItems(airingRow)}
             seeAllHref="/anime"
           />
         )}
         {finished.length > 0 && (
           <RowSection
             title="Finished Favorites"
-            items={toCardItems(finished.slice(0, 18))}
+            items={toCardItems(finishedRow)}
             seeAllHref="/anime"
           />
         )}
         <RowSection
           title="More to Explore"
-          items={toCardItems(p2.data.slice(0, 18))}
+          items={toCardItems(exploreRow)}
           seeAllHref="/anime"
         />
       </div>

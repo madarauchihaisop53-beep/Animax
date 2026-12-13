@@ -17,8 +17,15 @@ export function EpisodesSection({
   const router = useRouter();
   return (
     <section className="mt-10">
-      <h2 className="mb-4 text-display text-3xl text-white">Episodes</h2>
-      <div className="max-w-3xl">
+      <div className="mb-4 flex items-baseline gap-3">
+        <h2 className="text-display text-3xl text-white">Episodes</h2>
+        {episodes.length > 0 && (
+          <span className="text-sm font-semibold text-zinc-400">
+            {episodes.length} episode{episodes.length === 1 ? "" : "s"}
+          </span>
+        )}
+      </div>
+      <div className="max-w-4xl">
         <EpisodeList
           seriesId={seriesId}
           episodes={episodes}

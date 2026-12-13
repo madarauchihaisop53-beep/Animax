@@ -63,7 +63,13 @@ export function Hero({
           )}
           {yearOf(item) && <span className="glass rounded-full px-3 py-1">{yearOf(item)}</span>}
           {(item.status || "Anime") && (
-            <span className="glass rounded-full px-3 py-1 uppercase">{item.status || "Anime"}</span>
+            <span className="glass rounded-full px-3 py-1 uppercase">
+              {item.status === "Currently Airing"
+                ? "Airing"
+                : /^(finished airing|completed)$/i.test(item.status ?? "")
+                  ? "Completed"
+                  : item.status || "Anime"}
+            </span>
           )}
           {genres.slice(0, 3).map((g) => (
             <span key={g} className="glass rounded-full px-3 py-1 text-zinc-200">

@@ -5,7 +5,7 @@ import { getSeries, AnikotoError, type AnikotoRow } from "@/lib/anikoto";
 import { imageUrl } from "@/lib/images";
 import { scoreOf, titleOf, yearOf } from "@/lib/map";
 import { rowGenres } from "@/lib/genres";
-import { formatRating } from "@/lib/format";
+import { formatRating, cleanAired } from "@/lib/format";
 import { WatchlistButton } from "@/components/content/WatchlistButton";
 import { SeriesPlayButtons } from "@/components/content/PlayButtons";
 import { EpisodesSection } from "@/components/content/SeasonsSection";
@@ -52,17 +52,32 @@ export default async function SeriesDetailsPage({ params }: Props) {
   const genres = rowGenres(anime.terms_by_type);
   const studios = anime.terms_by_type?.studios ?? [];
   const totalEpisodes = episodes.length || Number(anime.episodes) || 0;
+  const airedClean = cleanAired(anime.aired);
+  const seasonCap = anime.season
+    ? anime.season.charAt(0).toUpperCase() + anime.season.slice(1).toLowerCase()
+    : "";
+  const seasonYear = [seasonCap, yearOf(anime)].filter(Boolean).join(" ") || "TBA";
+  const statusLabel =
+    anime.status === "Currently Airing"
+      ? "Airing"
+      : /^(finished airing|completed|finished)$/i.test(anime.status ?? "")
+        ? "Completed"
+        : anime.status || "";
 
   return (
     <div className="pb-14">
-      <section className="relative min-h-[52vh] w-full overflow-hidden">
-        {backdrop && (
-          <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover object-top" />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/20" />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/40 to-transparent" />
+      <section className="relative">
+        {/* Backdrop band behind the hero — fixed height so short content never
+            leaves a stretched black gap */}
+        <div className="absolute inset-x-0 top-0 h-[44vh] min-h-[300px] overflow-hidden">
+          {backdrop && (
+            <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover object-top" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/25" />
+          <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/75 to-ink/10" />
+        </div>
 
-        <div className="relative mx-auto flex w-full max-w-[1800px] flex-col gap-8 px-4 pt-12 pb-10 sm:px-6 lg:flex-row lg:px-10 lg:pt-16">
+        <div className="relative mx-auto flex w-full max-w-[1800px] flex-col gap-8 px-4 pt-10 pb-2 sm:px-6 lg:flex-row lg:gap-10 lg:px-10">
           <div className="relative mx-auto aspect-[2/3] w-52 shrink-0 overflow-hidden rounded-2xl ring-1 ring-white/12 shadow-2xl shadow-black/60 sm:w-64 lg:mx-0 lg:w-72">
             {poster ? (
               <Image src={poster} alt={title} fill priority sizes="288px" className="object-cover" />
@@ -75,7 +90,11 @@ export default async function SeriesDetailsPage({ params }: Props) {
             <h1 className="cine-shadow text-display text-5xl text-white sm:text-7xl">{title}</h1>
             {(anime.alternative || anime.native) && (
               <p className="mt-2 text-lg italic text-accent">
-                {[anime.alternative, anime.native].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ")}
+                {[anime.alternative, anime.native]
+                  .filter(Boolean)
+                  .filter((v) => v!.toLowerCase() !== title.toLowerCase())
+                  .filter((v, i, a) => a.indexOf(v) === i)
+                  .join(" · ") || null}
               </p>
             )}
 
@@ -85,16 +104,13 @@ export default async function SeriesDetailsPage({ params }: Props) {
                   ★ {formatRating(score)}
                 </span>
               )}
-              <span className="glass rounded-full px-3 py-1">{yearOf(anime) || "TBA"}</span>
+              {seasonYear && <span className="glass rounded-full px-3 py-1">{seasonYear}</span>}
               {totalEpisodes > 0 && (
                 <span className="glass rounded-full px-3 py-1">
                   {totalEpisodes} episode{totalEpisodes === 1 ? "" : "s"}
                 </span>
               )}
-              {anime.season && (
-                <span className="glass rounded-full px-3 py-1">{anime.season} season</span>
-              )}
-              {anime.status && <span className="glass rounded-full px-3 py-1">{anime.status}</span>}
+              {statusLabel && <span className="glass rounded-full px-3 py-1">{statusLabel}</span>}
               {anime.rating && anime.rating !== "G" ? (
                 <span className="glass rounded-full px-3 py-1">{anime.rating}</span>
               ) : null}
@@ -127,11 +143,23 @@ export default async function SeriesDetailsPage({ params }: Props) {
               />
             </div>
 
-            <p className="mt-4 text-xs text-zinc-500">
-              Aired {anime.aired || "TBA"}
-              {studios.length > 0 && <> · {studios.join(", ")}</>}
-              {anime.duration && <> · ~{anime.duration} min/ep</>}
-            </p>
+            {(airedClean || studios.length > 0 || anime.duration) && (
+              <p className="mt-4 text-xs text-zinc-500">
+                {airedClean && <>Aired {airedClean}</>}
+                {studios.length > 0 && (
+                  <>
+                    {airedClean ? " · " : ""}
+                    {studios.join(", ")}
+                  </>
+                )}
+                {anime.duration && (
+                  <>
+                    {" · "}
+                    {/\d+\s*(min|hr|sec)/i.test(anime.duration) ? anime.duration : `~${anime.duration} min/ep`}
+                  </>
+                )}
+              </p>
+            )}
           </div>
         </div>
       </section>
