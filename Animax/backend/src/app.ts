@@ -1,11 +1,6 @@
 import express from 'express';
 import cors from 'cors';
 import { config } from './config';
-import animeRoutes from './routes/anime';
-import authRoutes from './routes/auth';
-import watchlistRoutes from './routes/watchlist';
-import progressRoutes from './routes/progress';
-import { checkDb } from './services/prisma';
 
 const app = express();
 
@@ -35,11 +30,16 @@ const healthHandler = async (_req: express.Request, res: express.Response) => {
     service: 'Animax API',
     environment: config.nodeEnv,
     timestamp: new Date().toISOString(),
+    modules,
     env: {
       jwtSecret: Boolean(process.env.JWT_SECRET),
       databaseUrl: Boolean(process.env.DATABASE_URL),
     },
   };
+  if (!checkDb) {
+    res.status(503).json({ status: 'degraded', db: 'unavailable', ...base });
+    return;
+  }
   try {
     await checkDb();
     res.json({ status: 'ok', db: 'ok', ...base });
@@ -55,11 +55,26 @@ const healthHandler = async (_req: express.Request, res: express.Response) => {
 app.get('/api/health', healthHandler);
 app.get('/health', healthHandler);
 
-// API Routes
-app.use('/api/anime', animeRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/watchlist', watchlistRoutes);
-app.use('/api/progress', progressRoutes);
+// API Routes — loaded inside a guard so a cold-start failure in any route
+// module (or the Prisma client chain they pull in) reports itself through
+// /api/health instead of taking the whole function down silently as
+// FUNCTION_INVOCATION_FAILED.
+const modules: { ok: boolean; failed: string | null; error: string | null } = {
+  ok: true,
+  failed: null,
+  error: null,
+};
+let checkDb: (() => Promise<void>) | null = null;
+try {
+  checkDb = (require('./services/prisma') as typeof import('./services/prisma')).checkDb;
+  app.use('/api/anime', (require('./routes/anime') as typeof import('./routes/anime')).default);
+  app.use('/api/auth', (require('./routes/auth') as typeof import('./routes/auth')).default);
+  app.use('/api/watchlist', (require('./routes/watchlist') as typeof import('./routes/watchlist')).default);
+  app.use('/api/progress', (require('./routes/progress') as typeof import('./routes/progress')).default);
+} catch (err) {
+  modules.ok = false;
+  modules.error = redact(err instanceof Error ? (err.stack ?? err.message) : String(err));
+}
 
 // 404 handler
 app.use((_req, res) => {
