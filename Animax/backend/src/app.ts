@@ -87,10 +87,15 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
   res.status(500).json({ error: 'Internal server error' });
 });
 
-// Start server
-app.listen(config.port, () => {
-  console.log(`Animax API server running on port ${config.port}`);
-  console.log(`Environment: ${config.nodeEnv}`);
-});
+// Start server — local dev / containers only. On Vercel the exported app is the
+// function handler; calling listen() there can collide with the platform's own
+// listener machinery and kill the cold start (unhandled 'error' event on the
+// server -> FUNCTION_INVOCATION_FAILED before any handler runs).
+if (!process.env.VERCEL) {
+  app.listen(config.port, () => {
+    console.log(`Animax API server running on port ${config.port}`);
+    console.log(`Environment: ${config.nodeEnv}`);
+  });
+}
 
 export default app;
