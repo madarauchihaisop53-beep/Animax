@@ -50,6 +50,7 @@ export function WatchShell(props: WatchShellProps) {
   const [drawer, setDrawer] = useState<"episodes" | "settings" | null>(null);
   useFullscreenOrientation();
   const playerRef = useRef<HTMLDivElement>(null);
+  const playerReloadRef = useRef<(() => void) | null>(null);
   const toggleFullscreen = useCallback(() => {
     const el = playerRef.current;
     if (!el) return;
@@ -200,6 +201,7 @@ export function WatchShell(props: WatchShellProps) {
             episodeTitle={subtitle}
             onProgress={handleProgress}
             onComplete={handleComplete}
+            reloadRef={playerReloadRef}
           />
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
@@ -264,6 +266,14 @@ export function WatchShell(props: WatchShellProps) {
           className="glass rounded-full px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/16"
         >
           <span aria-hidden>⚙</span> Player settings
+        </button>
+        <button
+          data-tv-focus
+          onClick={() => playerReloadRef.current?.()}
+          className="glass rounded-full px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/16"
+          title="Reload the player if the stream stalls"
+        >
+          <span aria-hidden>↻</span> Reload player
         </button>
       </div>
 

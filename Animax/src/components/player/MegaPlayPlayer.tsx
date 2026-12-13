@@ -36,6 +36,7 @@ export function MegaPlayPlayer({
   onProgress,
   onComplete,
   onError,
+  reloadRef,
 }: {
   embedId: string;
   lang: PlaybackLang;
@@ -44,10 +45,13 @@ export function MegaPlayPlayer({
   onProgress?: (snap: PlaybackSnapshot) => void;
   onComplete?: () => void;
   onError?: () => void;
+  /** Parent-controlled manual reload (watch shell "Reload player" button). */
+  reloadRef?: React.MutableRefObject<(() => void) | null>;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [errored, setErrored] = useState(false);
 
   const src = useMemo(
     () => megaplayEmbedUrl(embedId, lang),
@@ -60,19 +64,35 @@ export function MegaPlayPlayer({
   handlersRef.current = { onProgress, onComplete, onError };
 
   // Re-arm the surface whenever the stream changes.
-  const autoRetriedRef = useRef(false);
+  //
+  // The provider's page posts `error` when the BROWSER BLOCKS AUTOPLAY
+  // (observed trace: PLAYER_READY -> PIP_STATE -> error -> its own tap-to-play
+  // UI). That is not a dead stream — so an error must NEVER cover the iframe:
+  // the provider's play button has to stay reachable. Errors surface as a
+  // non-blocking toast that dismisses itself the moment playback ticks arrive.
+  const loadedRef = useRef(false);
+  const sawTimeRef = useRef(false);
   useEffect(() => {
     setLoaded(false);
     setFailed(false);
-    autoRetriedRef.current = false;
+    setErrored(false);
+    loadedRef.current = false;
+    sawTimeRef.current = false;
   }, [src]);
 
   const retry = useCallback(() => {
     setLoaded(false);
     setFailed(false);
-    autoRetriedRef.current = false;
+    setErrored(false);
+    loadedRef.current = false;
+    sawTimeRef.current = false;
     setAttempt((a) => a + 1);
   }, []);
+
+  useEffect(() => {
+    if (reloadRef) reloadRef.current = retry;
+    return () => { if (reloadRef) reloadRef.current = null; };
+  }, [reloadRef, retry]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -80,8 +100,12 @@ export function MegaPlayPlayer({
       if (!ev) return;
       const h = handlersRef.current;
       if (ev.kind === "time") {
+        sawTimeRef.current = true;
+        setErrored(false); // playback is alive — dismiss any hint toast
         h.onProgress?.({ currentTime: ev.time, duration: ev.duration, percent: ev.percent });
       } else if (ev.kind === "watching-log") {
+        sawTimeRef.current = true;
+        setErrored(false);
         const duration = ev.duration > 0 ? ev.duration : 0;
         h.onProgress?.({
           currentTime: ev.currentTime,
@@ -91,12 +115,13 @@ export function MegaPlayPlayer({
       } else if (ev.kind === "complete") {
         h.onComplete?.();
       } else if (ev.kind === "error") {
-        // Recoverable: re-arm once silently per stream before surfacing.
-        if (!autoRetriedRef.current) {
-          autoRetriedRef.current = true;
-          setAttempt((a) => a + 1);
-        } else {
+        if (!loadedRef.current) {
+          // The embed itself never rendered — safe to show the retry panel.
           setFailed(true);
+        } else {
+          // Non-blocking: usually autoplay being denied. The provider's own
+          // UI stays on top and reachable; the toast explains what to do.
+          setErrored(true);
         }
         h.onError?.();
       }
@@ -106,15 +131,12 @@ export function MegaPlayPlayer({
   }, []);
 
   // Network recovery: when connectivity returns after a failure, retry once.
+  const erroredRef = useRef(false);
+  erroredRef.current = errored;
   useEffect(() => {
     const onOnline = () => {
       setFailed((f) => {
-        if (f) {
-          autoRetriedRef.current = false;
-          setAttempt((a) => a + 1);
-          setLoaded(false);
-          return false;
-        }
+        if (f || erroredRef.current) retry();
         return f;
       });
     };
@@ -131,12 +153,29 @@ export function MegaPlayPlayer({
         key={`${src}::${attempt}`}
         src={src}
         title={`${title}${episodeTitle ? ` — ${episodeTitle}` : ""}`}
-        onLoad={() => setLoaded(true)}
+        onLoad={() => { setLoaded(true); loadedRef.current = true; }}
         allow="autoplay; fullscreen; encrypted-media; picture-in-picture; screen-wake-lock; accelerometer; gyroscope"
         allowFullScreen
         referrerPolicy="origin"
         className="absolute inset-0 h-full w-full border-0"
       />
+
+      {errored && !failed && (
+        <div className="absolute right-4 top-4 z-10 flex max-w-[320px] items-center gap-2 rounded-2xl border border-star/40 bg-black/85 px-4 py-2.5 text-xs font-semibold text-star backdrop-blur">
+          <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-star" />
+          <span className="flex-1 leading-snug">
+            If playback doesn&apos;t start, tap Play inside the player (browsers block
+            autoplay) or reload it.
+          </span>
+          <button
+            data-tv-focus
+            onClick={retry}
+            className="shrink-0 rounded-full border border-star/50 px-2.5 py-0.5 text-[11px] font-bold text-star hover:bg-star hover:text-black"
+          >
+            Reload
+          </button>
+        </div>
+      )}
 
       {!loaded && !failed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black">
