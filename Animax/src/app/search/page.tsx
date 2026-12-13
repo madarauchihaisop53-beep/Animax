@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiGet } from "@/lib/client-api";
 import type { AnikotoListResult, AnikotoRow } from "@/lib/anikoto";
+import { parseSeason } from "@/lib/seasons";
 import { toCardItems, scoreOf, titleOf } from "@/lib/map";
 import { SORT_OPTIONS, collectGenres, rowGenres, type SortValue } from "@/lib/genres";
 import { useDebouncedValue } from "@/hooks/useDebounced";
@@ -22,6 +23,18 @@ import Link from "next/link";
 
 const PER_PAGE = 24;
 const INITIAL_PAGES = 3;
+/** Auto-deepen the pool this far when a query has almost no hits. */
+const AUTO_MAX_PAGES = 20;
+
+/** Lower = stronger match. Used to float exact franchise/title hits to the top. */
+function relevanceTier(r: AnikotoRow, q: string): number {
+  const needle = q.toLowerCase();
+  const title = (r.title ?? "").toLowerCase();
+  const base = parseSeason(r.title, r.alternative).baseKey;
+  if (title.startsWith(needle) || base.startsWith(needle)) return 0;
+  if (title.includes(needle) || base.includes(needle)) return 1;
+  return 2;
+}
 
 function matches(r: AnikotoRow, q: string): boolean {
   const needle = q.toLowerCase();
@@ -147,8 +160,23 @@ export default function SearchPage() {
     if (debouncedQuery) rows = rows.filter((r) => matches(r, debouncedQuery));
     if (genre) rows = rows.filter((r) => rowGenres(r.terms_by_type).includes(genre));
     if (year) rows = rows.filter((r) => String(r.year ?? "") === year);
-    return applySort(rows, sort);
+    const sorted = applySort(rows, sort);
+    if (debouncedQuery) {
+      sorted.sort((a, b) => relevanceTier(a, debouncedQuery) - relevanceTier(b, debouncedQuery));
+    }
+    return sorted;
   }, [pool, debouncedQuery, genre, year, sort]);
+
+  // Deep search: the catalog API has no search endpoint, so when a query has
+  // almost no hits in the pooled pages, keep pulling pages automatically
+  // (bounded) instead of making the user click blindly.
+  useEffect(() => {
+    if (!debouncedQuery || loading) return;
+    if (pagesLoaded >= Math.min(maxPages, AUTO_MAX_PAGES)) return;
+    const hits = pool.filter((r) => matches(r, debouncedQuery)).length;
+    if (hits < 3) void widen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedQuery, pool, loading, pagesLoaded, maxPages]);
 
   const idJump = /^\d+$/.test(debouncedQuery) ? debouncedQuery : null;
 

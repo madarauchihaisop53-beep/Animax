@@ -1,6 +1,7 @@
 /** Map Anikoto catalogue rows into UI card items (shared by server and client). */
 
 import type { AnikotoRow } from "./anikoto";
+import { parseSeason, seasonSubtitle } from "./seasons";
 
 export interface CardItem {
   id: number;
@@ -10,6 +11,8 @@ export interface CardItem {
   voteAverage: number;
   year?: string;
   subtitle?: string;
+  /** Anikoto terms_by_type.type[0]: TV / Movie / OVA / ONA / Special … */
+  type?: string;
   progressPercent?: number;
   href?: string;
 }
@@ -17,6 +20,7 @@ export interface CardItem {
 export function toCardItem(item: AnikotoRow): CardItem | null {
   if (!item || typeof item.id !== "number" || !item.title) return null;
   const score = Number(item.score);
+  const season = parseSeason(item.title, item.alternative);
   return {
     id: item.id,
     mediaType: "anime",
@@ -24,6 +28,8 @@ export function toCardItem(item: AnikotoRow): CardItem | null {
     posterPath: item.poster ?? null,
     voteAverage: Number.isFinite(score) ? score : 0,
     year: item.year ? String(item.year) : undefined,
+    subtitle: seasonSubtitle(season, item.year ? String(item.year) : undefined) || undefined,
+    type: item.terms_by_type?.type?.[0],
   };
 }
 

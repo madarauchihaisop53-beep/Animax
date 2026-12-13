@@ -76,7 +76,7 @@ export function Header() {
         <Link
           href="/search"
           data-tv-focus
-          aria-label="Search movies and TV shows"
+          aria-label="Search anime"
           title="Search"
           className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors lg:px-4 lg:text-base ${
             isActive(pathname, { href: "/search", label: "Search" })

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getSeries, AnikotoError } from "@/lib/anikoto";
 import { titleOf, yearOf, scoreOf } from "@/lib/map";
 import { episodeDisplayTitle } from "@/lib/format";
+import { parseSeason } from "@/lib/seasons";
 import { rowGenres } from "@/lib/genres";
 import { WatchDataRegistrar } from "@/components/player/WatchSurface";
 
@@ -45,9 +46,12 @@ export default async function WatchEpisodePage({ params }: Props) {
   const title = titleOf(anime);
   const genres = rowGenres(anime.terms_by_type);
   const display = episodeDisplayTitle(ep.title ?? ep.jp_title, episodeNum);
+  const season = parseSeason(anime.title, anime.alternative);
+  const episodeTag = season.seasonTag ? `${season.seasonTag} E${episodeNum}` : undefined;
 
   return (
     <WatchDataRegistrar
+      episodeTag={episodeTag}
       media={{ id: anime.id, episode: episodeNum }}
       title={title}
       subtitle={display.generic ? undefined : display.title}

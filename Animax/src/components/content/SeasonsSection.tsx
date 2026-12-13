@@ -9,16 +9,22 @@ export function EpisodesSection({
   seriesId,
   episodes,
   currentEpisode,
+  title = "Episodes",
+  context,
 }: {
   seriesId: number;
   episodes: AnikotoEpisode[];
   currentEpisode?: number;
+  title?: string;
+  /** Extra header context, e.g. "Season 2". */
+  context?: string;
 }) {
   const router = useRouter();
   return (
     <section className="mt-10">
       <div className="mb-4 flex items-baseline gap-3">
-        <h2 className="text-display text-3xl text-white">Episodes</h2>
+        <h2 className="text-display text-3xl text-white">{title}</h2>
+        {context && <span className="text-sm font-semibold text-accent">{context}</span>}
         {episodes.length > 0 && (
           <span className="text-sm font-semibold text-zinc-400">
             {episodes.length} episode{episodes.length === 1 ? "" : "s"}

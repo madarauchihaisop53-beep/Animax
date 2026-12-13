@@ -34,6 +34,7 @@ export function Footer() {
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2">
           <Link href="/" data-tv-focus className="rounded hover:text-white">Home</Link>
+          <Link href="/movies" data-tv-focus className="rounded hover:text-white">Movies</Link>
           <Link href="/anime" data-tv-focus className="rounded hover:text-white">Series</Link>
           <Link href="/genres" data-tv-focus className="rounded hover:text-white">Genres</Link>
           <Link href="/search" data-tv-focus className="rounded hover:text-white">Search</Link>

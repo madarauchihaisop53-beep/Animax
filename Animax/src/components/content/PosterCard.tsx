@@ -11,6 +11,7 @@ export interface PosterCardItem {
   voteAverage: number;
   year?: string;
   subtitle?: string;
+  type?: string;
   progressPercent?: number;
   href?: string;
 }
@@ -39,6 +40,13 @@ export function PosterCard({ item }: { item: PosterCardItem }) {
           <div className="flex h-full w-full items-center justify-center text-4xl text-zinc-600">
             🎞️
           </div>
+        )}
+
+        {/* type badge (Movie / TV / OVA …) */}
+        {item.type && item.type !== "TV" && (
+          <span className="absolute top-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-zinc-200 ring-1 ring-white/10 backdrop-blur-sm">
+            {item.type}
+          </span>
         )}
 
         {/* rating pill */}

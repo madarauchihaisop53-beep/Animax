@@ -55,6 +55,7 @@ export default async function HomePage() {
   const topRow = topRated.slice(0, 18);
   for (const it of topRow) seen.add(it.id);
   const airing = unique.filter((r) => r.status === "Currently Airing");
+  const movieRow = takeRow(unique.filter((r) => (r.terms_by_type?.type ?? []).includes("Movie")));
   const airingRow = takeRow(airing);
   const finished = unique.filter((r) => /^(finished airing|completed)$/i.test(r.status ?? ""));
   const finishedRow = takeRow(finished);
@@ -83,6 +84,12 @@ export default async function HomePage() {
           title="Top Rated"
           items={toCardItems(topRow)}
           seeAllHref="/anime"
+        />
+
+        <RowSection
+          title="Anime Movies"
+          seeAllHref="/movies"
+          items={toCardItems(movieRow)}
         />
 
         <GenreChips genres={collectGenres(unique)} />

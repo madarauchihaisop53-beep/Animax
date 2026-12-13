@@ -9,6 +9,8 @@ import { formatRating, cleanAired } from "@/lib/format";
 import { WatchlistButton } from "@/components/content/WatchlistButton";
 import { SeriesPlayButtons } from "@/components/content/PlayButtons";
 import { EpisodesSection } from "@/components/content/SeasonsSection";
+import { FranchisePanel } from "@/components/content/FranchisePanel";
+import { parseSeason } from "@/lib/seasons";
 
 export const revalidate = 600;
 
@@ -52,10 +54,14 @@ export default async function SeriesDetailsPage({ params }: Props) {
   const genres = rowGenres(anime.terms_by_type);
   const studios = anime.terms_by_type?.studios ?? [];
   const totalEpisodes = episodes.length || Number(anime.episodes) || 0;
+  const season = parseSeason(anime.title, anime.alternative);
+  const isMovie = (anime.terms_by_type?.type ?? []).includes("Movie");
+  const singleMovie = isMovie && episodes.length <= 1;
   const airedClean = cleanAired(anime.aired);
-  const seasonCap = anime.season
-    ? anime.season.charAt(0).toUpperCase() + anime.season.slice(1).toLowerCase()
-    : "";
+  const seasonCap =
+    anime.season && !/unknown/i.test(anime.season)
+      ? anime.season.charAt(0).toUpperCase() + anime.season.slice(1).toLowerCase()
+      : "";
   const seasonYear = [seasonCap, yearOf(anime)].filter(Boolean).join(" ") || "TBA";
   const statusLabel =
     anime.status === "Currently Airing"
@@ -105,6 +111,10 @@ export default async function SeriesDetailsPage({ params }: Props) {
                 </span>
               )}
               {seasonYear && <span className="glass rounded-full px-3 py-1">{seasonYear}</span>}
+              {season.seasonLabel && (
+                <span className="glass rounded-full px-3 py-1 text-amber-200">{season.seasonLabel}</span>
+              )}
+              {isMovie && <span className="glass rounded-full px-3 py-1 uppercase">Movie</span>}
               {totalEpisodes > 0 && (
                 <span className="glass rounded-full px-3 py-1">
                   {totalEpisodes} episode{totalEpisodes === 1 ? "" : "s"}
@@ -126,7 +136,12 @@ export default async function SeriesDetailsPage({ params }: Props) {
             )}
 
             <div className="mt-7">
-              <SeriesPlayButtons seriesId={anime.id} startEpisode={episodes[0]?.number ?? 1} />
+              <SeriesPlayButtons
+                seriesId={anime.id}
+                startEpisode={episodes[0]?.number ?? 1}
+                seasonTag={season.seasonTag}
+                kind={singleMovie ? "movie" : "series"}
+              />
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <WatchlistButton
@@ -165,11 +180,17 @@ export default async function SeriesDetailsPage({ params }: Props) {
       </section>
 
       <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-10">
-        {episodes.length > 0 ? (
-          <EpisodesSection seriesId={anime.id} episodes={episodes} />
-        ) : (
+        <FranchisePanel seriesId={anime.id} baseKey={season.baseKey} baseTitle={season.baseTitle} />
+        {!singleMovie && episodes.length > 0 ? (
+          <EpisodesSection
+            seriesId={anime.id}
+            episodes={episodes}
+            title={isMovie ? "Parts" : "Episodes"}
+            context={season.seasonLabel ?? undefined}
+          />
+        ) : !singleMovie ? (
           <p className="mt-10 text-zinc-400">No episodes listed for this series yet.</p>
-        )}
+        ) : null}
       </div>
     </div>
   );

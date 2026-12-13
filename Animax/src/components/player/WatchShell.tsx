@@ -31,6 +31,8 @@ export interface SeriesContext {
 }
 
 export interface WatchShellProps {
+  /** Episode label override, e.g. "S2 E45" when the entry is a known season. */
+  episodeTag?: string;
   media: { id: number; episode: number };
   title: string;
   subtitle?: string;
@@ -43,7 +45,7 @@ export interface WatchShellProps {
 }
 
 export function WatchShell(props: WatchShellProps) {
-  const { media, title, subtitle, overview, posterPath, backdropPath, detailsHref, series } = props;
+  const { episodeTag, media, title, subtitle, overview, posterPath, backdropPath, detailsHref, series } = props;
   const router = useRouter();
   const [settings, updateSettings] = usePlayerSettings();
   const [drawer, setDrawer] = useState<"episodes" | "settings" | null>(null);
@@ -168,7 +170,7 @@ export function WatchShell(props: WatchShellProps) {
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-bold text-white sm:text-2xl">
               {title}
-              <span className="ml-2 text-accent">{episodeLabel(media.episode)}</span>
+              <span className="ml-2 text-accent">{episodeTag ?? episodeLabel(media.episode)}</span>
             </h1>
             {subtitle && <p className="truncate text-sm text-zinc-300">{subtitle}</p>}
           </div>
