@@ -15,6 +15,26 @@ import type { AnikotoListResult, AnikotoRow } from "@/lib/anikoto";
 import { toCardItems, type CardItem } from "@/lib/map";
 
 const PAGE_SIZE = 24;
+
+/** Fetch catalog pages in small parallel batches (rate-limit friendly). */
+async function fetchPages(
+  fromPage: number,
+  toPage: number,
+  onPage: (page: number, rows: AnikotoRow[], totalPages?: number) => void,
+): Promise<void> {
+  const CONCURRENCY = 6;
+  for (let start = fromPage; start <= toPage; start += CONCURRENCY) {
+    const batch: number[] = [];
+    for (let p = start; p <= Math.min(start + CONCURRENCY - 1, toPage); p++) batch.push(p);
+    const results = await Promise.all(
+      batch.map((p) =>
+        apiGet<AnikotoListResult>("recent-anime", { page: p, per_page: PAGE_SIZE }),
+      ),
+    );
+    results.forEach((data, i) => onPage(batch[i], data.data, data.pagination?.total_pages));
+  }
+}
+
 const INITIAL_PAGES = 12;
 const STEP = 6;
 const MAX_PAGES = 48;
@@ -39,20 +59,17 @@ export default function MoviesPage() {
     try {
       const found: AnikotoRow[] = [];
       const runSeen = new Set<number>();
-      for (let p = fromPage; p <= toPage; p++) {
-        const data = await apiGet<AnikotoListResult>("recent-anime", {
-          page: p,
-          per_page: PAGE_SIZE,
-        });
+      await fetchPages(fromPage, toPage, (p, rows) => {
         if (id !== reqId.current) return;
-        for (const row of data.data) {
+        for (const row of rows) {
           if (seen.current.has(row.id) || runSeen.has(row.id)) continue;
           runSeen.add(row.id);
           if (isMovie(row)) found.push(row);
         }
         setPagesLoaded(p);
-        setRawCount((c) => c + data.data.length);
-      }
+        setRawCount((c) => c + rows.length);
+      });
+      if (id !== reqId.current) return;
       for (const rid of runSeen) seen.current.add(rid);
       if (found.length > 0) setItems((prev) => [...prev, ...toCardItems(found)]);
     } catch (err) {

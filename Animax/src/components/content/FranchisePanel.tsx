@@ -14,6 +14,26 @@ import type { AnikotoListResult, AnikotoRow } from "@/lib/anikoto";
 import { parseSeason, sameFamily, type SeasonInfo } from "@/lib/seasons";
 
 const PAGE_SIZE = 24;
+
+/** Fetch catalog pages in small parallel batches (rate-limit friendly). */
+async function fetchPages(
+  fromPage: number,
+  toPage: number,
+  onPage: (page: number, rows: AnikotoRow[], totalPages?: number) => void,
+): Promise<void> {
+  const CONCURRENCY = 6;
+  for (let start = fromPage; start <= toPage; start += CONCURRENCY) {
+    const batch: number[] = [];
+    for (let p = start; p <= Math.min(start + CONCURRENCY - 1, toPage); p++) batch.push(p);
+    const results = await Promise.all(
+      batch.map((p) =>
+        apiGet<AnikotoListResult>("recent-anime", { page: p, per_page: PAGE_SIZE }),
+      ),
+    );
+    results.forEach((data, i) => onPage(batch[i], data.data, data.pagination?.total_pages));
+  }
+}
+
 const INITIAL_PAGES = 18;
 const MAX_PAGES = 48;
 const STEP = 12;
@@ -48,13 +68,9 @@ export function FranchisePanel({
       const found: Sibling[] = [];
       const runSeen = new Set<number>();
       try {
-        for (let p = fromPage; p <= toPage; p++) {
-          const data = await apiGet<AnikotoListResult>("recent-anime", {
-            page: p,
-            per_page: PAGE_SIZE,
-          });
+        await fetchPages(fromPage, toPage, (p, rows, totalPages) => {
           if (id !== reqId.current) return;
-          for (const row of data.data) {
+          for (const row of rows) {
             if (seen.current.has(row.id) || runSeen.has(row.id)) continue;
             runSeen.add(row.id);
             const info = parseSeason(row.title, row.alternative);
@@ -68,9 +84,10 @@ export function FranchisePanel({
             }
           }
           setPagesLoaded(p);
-          if (data.pagination?.total_pages) setMaxPages((m) => Math.min(Math.max(m, toPage), data.pagination!.total_pages, MAX_PAGES));
+          if (totalPages) setMaxPages((m) => Math.min(Math.max(m, toPage), totalPages, MAX_PAGES));
           if (found.length > 0) setSiblings((prev) => [...prev, ...found.splice(0)]);
-        }
+        });
+        if (id !== reqId.current) return;
         for (const rid of runSeen) seen.current.add(rid);
       } catch {
         // silent — the panel is a bonus, never block the page
