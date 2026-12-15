@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useWatchlist, useContinueWatching, useRecentlyWatched } from "@/hooks/useLibrary";
+import { slideIndicator } from "@/lib/anim/micro";
+import { canAnimate } from "@/lib/anim/motion";
+import { useAnimeScope, usePressZone } from "@/components/anim";
 
 const NAV = [
   { href: "/", label: "Home", icon: IconHome },
@@ -31,6 +34,33 @@ function HeaderInner() {
   const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
   const [progress, setProgress] = useState(0);
+  const navRef = useRef<HTMLElement | null>(null);
+  const indRef = useRef<HTMLSpanElement | null>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
+
+  // Press-spring on every header control (nav pills, buttons).
+  usePressZone(barRef);
+
+  // Keep the sliding indicator glued to the active pill (anime-scheduled).
+  useEffect(() => {
+    const nav = navRef.current;
+    const ind = indRef.current;
+    if (!nav || !ind) return;
+    const active = nav.querySelector<HTMLElement>(".pill-nav-active");
+    if (!active) {
+      ind.style.opacity = "0";
+      return;
+    }
+    if (!canAnimate()) {
+      const base = nav.getBoundingClientRect();
+      const t = active.getBoundingClientRect();
+      ind.style.transform = `translateX(${t.left - base.left}px)`;
+      ind.style.width = `${t.width}px`;
+      ind.style.opacity = "1";
+      return;
+    }
+    slideIndicator(ind, active, nav);
+  }, [pathname]);
 
   const watchlist = useWatchlist();
   const cw = useContinueWatching();
@@ -60,24 +90,25 @@ function HeaderInner() {
         style={{ transform: `scaleX(${Math.max(0.02, progress)})` }}
       />
       <header className="glass-strong sticky top-0 z-50 border-x-0 border-t-0">
-        <div className="mx-auto flex h-16 w-full max-w-[1800px] items-center gap-2 px-4 sm:px-6 lg:h-[72px] lg:gap-3 lg:px-10">
+        <div ref={barRef} className="mx-auto flex h-16 w-full max-w-[1800px] items-center gap-2 px-4 sm:px-6 lg:h-[72px] lg:gap-3 lg:px-10">
           <Link
             href="/"
             className="group flex shrink-0 items-center gap-2.5"
             aria-label="Animax home"
           >
-            <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-accent via-[#f0a237] to-accent-2 shadow-[0_8px_24px_-8px_rgba(245,185,66,0.7)]">
+            <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-azure-deep via-azure to-azure-soft shadow-[0_8px_24px_-8px_rgba(59,130,246,0.7)]">
               <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
                 <path d="M4 19 L12 4 L20 19" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
                 <path d="M7.2 14 H16.8" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
               </svg>
             </span>
-            <span className="display-title text-gradient hidden text-[1.65rem] leading-none tracking-[0.06em] sm:inline text-grad">
+            <span className="display-title text-gradient hidden text-[1.65rem] leading-none tracking-[0.06em] sm:inline text-grad-blue">
               ANIMAX
             </span>
           </Link>
 
-          <nav className="ml-2 hidden items-center gap-1 lg:flex">
+          <nav ref={navRef} className="relative ml-2 hidden items-center gap-1 lg:flex">
+            <span ref={indRef} className="nav-indicator" aria-hidden />
             {NAV.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}

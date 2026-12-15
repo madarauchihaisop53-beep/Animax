@@ -14,6 +14,7 @@ export {
   animate,
   createTimeline,
   createScope,
+  createAnimatable,
   stagger,
   set,
   remove,

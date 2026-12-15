@@ -1,5 +1,7 @@
 "use client";
 
+import { Reveal } from "@/components/anim";
+
 /**
  * Genre browser — pick a genre, see anime series + movies in it
  * (always combined with the Animation + Japanese-language anime filter).
@@ -59,7 +61,7 @@ export function GenreBrowser() {
 
   return (
     <div className="mt-8">
-      <div className="flex flex-wrap gap-2">
+      <Reveal as="div" className="flex flex-wrap gap-2" staggerMs={18} y={14}>
         {GENRES.filter((g) => g.id !== 16).map((g) => (
           <button
             key={g.id}
@@ -74,7 +76,7 @@ export function GenreBrowser() {
             {g.name}
           </button>
         ))}
-      </div>
+      </Reveal>
 
       <div className="mt-8">
         {loading && (

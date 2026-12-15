@@ -3,6 +3,7 @@ import { Bebas_Neue, Cinzel, Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { SiteHeader } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { PrivacyProvider } from "@/components/privacy/PrivacyProvider";
 import { IntroOverlay, MotionProvider } from "@/components/anim";
 
@@ -72,6 +73,7 @@ export default function RootLayout({
             <SiteHeader />
             <main className="relative z-10 flex-1">{children}</main>
             <Footer />
+            <MobileTabBar />
           </div>
         </PrivacyProvider>
       </body>

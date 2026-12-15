@@ -31,6 +31,7 @@ export function PageHeader({
       <div className="aurora">
         <div className="aurora-blob drift-a aurora-gold" style={{ width: 420, height: 420, top: "-220px", left: "12%", opacity: 0.16 }} />
         <div className="aurora-blob drift-b aurora-amber" style={{ width: 360, height: 360, top: "-200px", left: "55%", opacity: 0.1 }} />
+        <div className="aurora-blob drift-c aurora-azure" style={{ width: 340, height: 340, top: "-180px", left: "78%", opacity: 0.12 }} />
       </div>
       <div className="mx-auto flex w-full max-w-[1800px] flex-wrap items-end justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <div>

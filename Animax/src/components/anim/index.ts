@@ -2,4 +2,8 @@ export { MotionProvider } from "./MotionProvider";
 export { IntroOverlay } from "./IntroOverlay";
 export { SplitTitle } from "./SplitTitle";
 export { Reveal } from "./Reveal";
+export { SpringIn } from "./SpringIn";
 export { useAnimeScope } from "./useAnimeScope";
+export { useCardMotion } from "./useCardMotion";
+export { DrawOn } from "./DrawOn";
+export { usePressZone } from "./usePressZone";

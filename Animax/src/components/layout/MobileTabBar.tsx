@@ -1,5 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { slideIndicator } from "@/lib/anim/micro";
+import { canAnimate } from "@/lib/anim/motion";
+import { usePressZone } from "@/components/anim";
+
 /**
  * Mobile bottom navigation — a small pill-shaped glassmorphism tab bar with the
  * full primary navigation (Home, Movies, TV Shows, Anime, Genres). Shown below
@@ -20,6 +25,31 @@ function isActive(pathname: string, item: NavItem): boolean {
 
 export function MobileTabBar() {
   const pathname = usePathname();
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const indRef = useRef<HTMLSpanElement | null>(null);
+  usePressZone(barRef);
+
+  // Sliding active indicator (anime.js) — snaps instantly under reduced motion.
+  useEffect(() => {
+    const bar = barRef.current;
+    const ind = indRef.current;
+    if (!bar || !ind) return;
+    const active = bar.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!active) {
+      ind.style.opacity = "0";
+      return;
+    }
+    if (!canAnimate()) {
+      const base = bar.getBoundingClientRect();
+      const t = active.getBoundingClientRect();
+      ind.style.transform = `translateX(${t.left - base.left}px)`;
+      ind.style.width = `${t.width}px`;
+      ind.style.opacity = "1";
+      return;
+    }
+    slideIndicator(ind, active, bar);
+  }, [pathname]);
+
   if (pathname.startsWith("/watch/")) return null;
 
   return (
@@ -27,7 +57,8 @@ export function MobileTabBar() {
       aria-label="Primary mobile"
       className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-3 lg:hidden"
     >
-      <div className="glass flex w-full max-w-md items-center justify-between gap-1 rounded-full px-2 py-1.5 shadow-[0_10px_36px_rgba(0,0,0,0.55)]">
+      <div ref={barRef} className="glass relative flex w-full max-w-md items-center justify-between gap-1 rounded-full px-2 py-1.5 shadow-[0_10px_36px_rgba(0,0,0,0.55)]">
+        <span ref={indRef} className="nav-indicator" aria-hidden />
         {NAV_ITEMS.map((item) => {
           const active = isActive(pathname, item);
           return (
@@ -47,12 +78,6 @@ export function MobileTabBar() {
               <span className="text-[10px] leading-none font-semibold tracking-wide">
                 {item.label}
               </span>
-              {active && (
-                <span
-                  aria-hidden
-                  className="absolute bottom-0.5 h-[3px] w-4 rounded-full bg-accent"
-                />
-              )}
             </Link>
           );
         })}

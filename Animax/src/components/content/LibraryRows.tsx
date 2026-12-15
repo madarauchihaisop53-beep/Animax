@@ -1,5 +1,7 @@
 "use client";
 
+import { Reveal } from "@/components/anim";
+
 /** Compact home-page rows for the local library. */
 
 import Link from "next/link";
@@ -31,7 +33,7 @@ export function ContinueWatchingRow() {
           See all →
         </Link>
       </div>
-      <div className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+      <Reveal as="div" className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
         {entries.map((e) => (
           <Link
             key={`${e.mediaType}:${e.id}:${e.season ?? 0}:${e.episode ?? 0}`}
@@ -68,7 +70,7 @@ export function ContinueWatchingRow() {
             </div>
           </Link>
         ))}
-      </div>
+      </Reveal>
     </section>
   );
 }
@@ -84,7 +86,7 @@ export function WatchlistRow() {
           See all →
         </Link>
       </div>
-      <div className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+      <Reveal as="div" className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
         {items.map((w) => (
           <div key={`${w.mediaType}:${w.id}`} className="w-[150px] shrink-0 sm:w-[170px]">
             <PosterCard
@@ -100,7 +102,7 @@ export function WatchlistRow() {
             />
           </div>
         ))}
-      </div>
+      </Reveal>
     </section>
   );
 }

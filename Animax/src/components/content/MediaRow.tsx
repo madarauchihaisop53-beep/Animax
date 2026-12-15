@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { animate, createTimeline, stagger } from "@/lib/anim/engine";
+import { EASE } from "@/lib/anim/easings";
+import { useAnimeScope } from "@/components/anim";
 import { PosterCard, PosterCardItem } from "./PosterCard";
 
 /**
@@ -20,6 +23,51 @@ export function MediaRow({
   cardHref?: (item: PosterCardItem) => string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  // Row choreography: tick grows in, cards stagger up when the row enters
+  // view — plays once (IO), then the scope leaves everything at rest.
+  useAnimeScope(() => {
+    const root = sectionRef.current;
+    if (!root) return;
+    const tick = root.querySelector<HTMLElement>("[data-row-tick]");
+    const cards = Array.from(root.querySelectorAll("[data-row-card]"));
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        const tl = createTimeline({ autoplay: true });
+        if (tick) {
+          tl.add(tick, { scaleY: [0, 1], duration: 460, ease: EASE.quintInOut }, 0);
+        }
+        if (cards.length) {
+          tl.add(
+            cards,
+            {
+              opacity: [0, 1],
+              y: [24, 0],
+              scale: [0.972, 1],
+              delay: stagger(26),
+              duration: 560,
+              ease: EASE.expoOut,
+            },
+            80,
+          );
+        }
+        onCleanupTl(tl);
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -5% 0px" },
+    );
+    io.observe(root);
+    let tl: { pause: () => void } | null = null;
+    const onCleanupTl = (t: { pause: () => void }) => {
+      tl = t;
+    };
+    return () => {
+      io.disconnect();
+      tl?.pause();
+    };
+  }, [items.length, title]);
 
   const scrollBy = (dir: 1 | -1) => {
     const el = scroller.current;
@@ -30,10 +78,10 @@ export function MediaRow({
   if (items.length === 0) return null;
 
   return (
-    <section className="relative">
+    <section ref={sectionRef} className="relative">
       <div className="mb-3.5 flex items-end justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <h2 className="text-display text-2xl text-white sm:text-3xl">
-          <span className="mr-3 inline-block h-4 w-[3px] translate-y-[1px] rounded-full bg-accent align-middle" aria-hidden />
+          <span data-row-tick className="mr-3 inline-block h-4 w-[3px] translate-y-[1px] rounded-full bg-gradient-to-b from-accent to-azure align-middle [transform-origin:50%_100%]" aria-hidden />
           {title}
         </h2>
         <div className="flex items-center gap-2">
@@ -72,6 +120,7 @@ export function MediaRow({
         {items.map((item, i) => (
           <div
             key={`${item.mediaType}-${item.id}-${i}`}
+            data-row-card
             className="w-[140px] shrink-0 snap-start sm:w-[165px] lg:w-[190px]"
           >
             <PosterCard item={cardHref ? { ...item, href: cardHref(item) } : item} />

@@ -1,5 +1,7 @@
 "use client";
 
+import { Reveal } from "@/components/anim";
+
 /** Continue-watching / recently-watched cards and full pages. */
 
 import Link from "next/link";
@@ -60,11 +62,11 @@ export function ContinueWatchingView() {
           Nothing in progress yet — start watching something and it will show up here.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <Reveal as="div" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {entries.map((e) => (
             <ProgressCard key={`${e.mediaType}:${e.id}:${e.season ?? 0}:${e.episode ?? 0}`} entry={e} />
           ))}
-        </div>
+        </Reveal>
       )}
     </section>
   );
@@ -79,11 +81,11 @@ export function RecentlyWatchedView() {
           Your watch history is empty. Anything you play shows up here.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <Reveal as="div" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {entries.map((e) => (
             <ProgressCard key={`${e.mediaType}:${e.id}:${e.season ?? 0}:${e.episode ?? 0}:${e.updatedAt}`} entry={e} />
           ))}
-        </div>
+        </Reveal>
       )}
     </section>
   );

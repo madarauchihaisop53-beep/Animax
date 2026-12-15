@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DrawOn } from "@/components/anim";
 
 export function Footer() {
   return (
@@ -7,14 +8,17 @@ export function Footer() {
       <div className="mx-auto grid w-full max-w-[1800px] gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[2fr_1fr_1fr_1.2fr] lg:px-10">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent via-[#f0a237] to-accent-2">
+            <DrawOn
+              as="span"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-azure-deep via-azure to-azure-soft"
+            >
               <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
-                <path d="M4 19 L12 4 L20 19" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M7.2 14 H16.8" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+                <path data-draw d="M4 19 L12 4 L20 19" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                <path data-draw d="M7.2 14 H16.8" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
               </svg>
-            </span>
+            </DrawOn>
             <div>
-              <div className="display-title text-grad text-[1.75rem] leading-none tracking-[0.06em]">ANIMAX</div>
+              <div className="display-title text-grad-blue text-[1.75rem] leading-none tracking-[0.06em]">ANIMAX</div>
               <div className="text-[11px] font-semibold uppercase tracking-[0.32em] text-faint">
                 Anime, refined
               </div>
@@ -75,7 +79,7 @@ function FooterColumn({
           <li key={link.href}>
             <Link
               href={link.href}
-              className="link-slide text-sm text-muted hover:text-white"
+              className="link-slide footer-link text-sm text-muted hover:text-white"
             >
               {link.label}
             </Link>

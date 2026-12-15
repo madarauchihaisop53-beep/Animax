@@ -13,6 +13,10 @@
   --color-accent-3: #ffd9a0;
   --color-star: #ffc65a;
   --color-danger: #ff5c7a;
+  --color-azure: #3b82f6;
+  --color-azure-soft: #7db3f7;
+  --color-azure-deep: #2563eb;
+  --color-ice: #dbeafe;
   --font-display: var(--font-bebas), "Arial Narrow", Impact, sans-serif;
   --font-ui: var(--font-space), var(--font-inter), system-ui, sans-serif;
 }
@@ -30,7 +34,7 @@ body {
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 ::selection { background: rgba(245, 185, 66, 0.45); color: #fff; }
 
@@ -76,6 +80,8 @@ body {
 .aurora-gold { background: #f5b942; }
 .aurora-amber { background: #ef7b2f; }
 .aurora-champagne { background: #ffd9a0; }
+.aurora-azure { background: #3b82f6; }
+.aurora-ice { background: #7db3f7; }
 @keyframes drift {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
   50% { transform: translate3d(4%, -3%, 0) scale(1.12); }
@@ -524,4 +530,112 @@ body {
     opacity: 1;
     transform: none;
   }
+}
+
+/* ============================================================
+   PALETTE v2 — gold + azure identity on black (non-neon, premium)
+   blue = brand/ambient · gold = interaction/CTA
+   ============================================================ */
+.text-grad-blue {
+  background: linear-gradient(180deg, #dbeafe 0%, #7dd3fc 30%, #4f8ff7 62%, #2563eb 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.text-grad-dual {
+  background: linear-gradient(115deg, #ffd9a0 0%, #f5b942 38%, #7db3f7 72%, #3b82f6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Interactive light: gold core, azure afterglow */
+:focus-visible {
+  outline: 2px solid rgba(245, 185, 66, 0.85);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(59, 130, 246, 0.22);
+}
+
+.scroll-progress {
+  background: linear-gradient(90deg, #ffd9a0, #f5b942 35%, #4f8ff7 78%, #3b82f6) !important;
+}
+.edge-light {
+  background: linear-gradient(90deg, transparent, rgba(245, 185, 66, 0.5), rgba(59, 130, 246, 0.5), transparent) !important;
+}
+
+/* Richer card glow: gold ring + azure depth */
+.glow-border::after {
+  background: radial-gradient(60% 60% at 50% 0%, rgba(245, 185, 66, 0.22), rgba(59, 130, 246, 0.16) 55%, transparent 78%) !important;
+}
+.glow-border:hover {
+  box-shadow:
+    0 0 0 1px rgba(245, 185, 66, 0.38),
+    0 12px 44px -12px rgba(59, 130, 246, 0.38),
+    0 22px 54px -18px rgba(245, 185, 66, 0.3) !important;
+}
+
+/* Card interaction layer */
+.card-perspective { perspective: 900px; }
+.card-glare {
+  position: absolute;
+  inset: -18%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(42% 42% at 50% 42%, rgba(255, 255, 255, 0.16), rgba(219, 234, 254, 0.07) 55%, transparent 75%);
+  mix-blend-mode: screen;
+}
+
+/* Sliding nav indicator (js-motion hides the static ::after) */
+.nav-indicator {
+  position: absolute;
+  bottom: 2px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #f5b942, #7db3f7);
+  box-shadow: 0 0 12px rgba(245, 185, 66, 0.55);
+  transition: none;
+}
+.js-motion .pill-nav-active::after { display: none; }
+
+/* Skeleton shimmer — richer gold→azure sweep (CSS infinite, zero-JS) */
+.skeleton-shimmer {
+  background:
+    linear-gradient(105deg, rgba(31, 31, 38, 0) 30%, rgba(245, 185, 66, 0.13) 46%, rgba(59, 130, 246, 0.13) 54%, rgba(31, 31, 38, 0) 70%),
+    linear-gradient(180deg, #17171c, #121216) !important;
+  background-size: 220% 100%, 100% 100% !important;
+}
+
+/* Primary button sheen sweep (gold→azure) */
+.sheen { position: relative; overflow: hidden; }
+.sheen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), rgba(219, 234, 254, 0.12), transparent);
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.3, 1);
+  pointer-events: none;
+}
+.sheen:hover::before { transform: translateX(120%) skewX(-18deg); }
+
+/* Footer link accents */
+.footer-link { position: relative; }
+.footer-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 1.5px;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.32s cubic-bezier(0.2, 0.7, 0.3, 1);
+  background: linear-gradient(90deg, #f5b942, #4f8ff7);
+}
+.footer-link:hover::after { transform: scaleX(1); }
+
+/* Mobile tab bar clearance (the floating bar is watch-page aware) */
+@media (max-width: 1023px) {
+  body { padding-bottom: 88px; }
 }

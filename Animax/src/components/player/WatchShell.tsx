@@ -1,4 +1,5 @@
 "use client";
+import { SpringIn, usePressZone } from "@/components/anim";
 
 /**
  * Persistent watch shell: player + episode navigation + settings, driven by
@@ -179,8 +180,11 @@ export function WatchShell(props: WatchShellProps) {
       ? `You stopped at ${formatClock(priorProgress.currentTime)} — playback starts from the beginning (the embed player has no seek).`
       : null;
 
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  usePressZone(shellRef);
+
   return (
-    <div className="mx-auto w-full max-w-[1800px] px-3 pb-10 pt-3 sm:px-6 lg:px-10">
+    <div ref={shellRef} className="mx-auto w-full max-w-[1800px] px-3 pb-10 pt-3 sm:px-6 lg:px-10">
       {/* Top bar */}
       <div className="flex items-center gap-3 py-3">
         <Link
@@ -225,7 +229,7 @@ export function WatchShell(props: WatchShellProps) {
       </div>
 
       {mobileNotice && (
-        <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-star/35 bg-star/[0.07] px-4 py-3 text-xs font-semibold text-star">
+        <SpringIn className="mt-3 flex items-start gap-2.5 rounded-2xl border border-star/35 bg-star/[0.07] px-4 py-3 text-xs font-semibold text-star">
           <span aria-hidden className="mt-0.5">💡</span>
           <span className="flex-1 leading-snug">
             Constant pauses on phone? Open your browser menu and enable{" "}
@@ -244,7 +248,7 @@ export function WatchShell(props: WatchShellProps) {
           >
             ✕
           </button>
-        </div>
+        </SpringIn>
       )}
       {resumeHint && <p className="mt-3 text-xs text-muted">{resumeHint}</p>}
 

@@ -1,7 +1,11 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useRef } from "react";
 import { imageUrl } from "@/lib/images";
 import type { CardItem } from "@/lib/map";
+import { useCardMotion } from "@/components/anim";
 
 export type PosterCardItem = CardItem;
 
@@ -15,14 +19,20 @@ export function PosterCard({
   priority?: boolean;
 }) {
   const isMovie = item.mediaType === "movie";
+  const tiltRef = useRef<HTMLDivElement | null>(null);
+  const glareRef = useRef<HTMLDivElement | null>(null);
+
+  // Pointer tilt + glare follow (hover devices) · press-spring (touch/TV).
+  useCardMotion({ tiltRef, glareRef });
+
   return (
     <Link
       href={item.href}
-      className="glow-border group block min-w-0 rounded-2xl"
+      className="glow-border card-perspective group block min-w-0 rounded-2xl"
       aria-label={`Open ${item.title}`}
       data-tv-focus
     >
-      <div className="poster-frame" style={{ aspectRatio: aspect }}>
+      <div ref={tiltRef} className="poster-frame will-change-transform" style={{ aspectRatio: aspect }}>
         <Image
           src={imageUrl(item.posterPath, "w500") || "/placeholder-poster.svg"}
           alt={item.title}
@@ -31,6 +41,7 @@ export function PosterCard({
           className="object-cover"
           priority={priority}
         />
+        <div ref={glareRef} className="card-glare" aria-hidden />
         {item.voteAverage ? (
           <div className="rating-pill">
             ★ {item.voteAverage.toFixed(1)}

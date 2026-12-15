@@ -1,4 +1,5 @@
 "use client";
+import { SpringIn } from "@/components/anim";
 
 /**
  * MegaPlay player surface.
@@ -185,7 +186,7 @@ export function MegaPlayPlayer({
       />
 
       {slowHint && !failed && (
-        <div className="absolute left-4 top-4 z-10 flex max-w-[340px] items-start gap-2 rounded-2xl border border-star/40 bg-black/85 px-4 py-2.5 text-xs font-semibold text-star backdrop-blur">
+        <SpringIn className="absolute left-4 top-4 z-10 flex max-w-[340px] items-start gap-2 rounded-2xl border border-star/40 bg-black/85 px-4 py-2.5 text-xs font-semibold text-star backdrop-blur">
           <span className="flex-1 leading-snug">
             The video keeps stalling. Your speed is fine — this is the provider&apos;s
             player. On phone, enable &quot;Desktop site&quot; in your browser menu;
@@ -202,11 +203,11 @@ export function MegaPlayPlayer({
           >
             ✕
           </button>
-        </div>
+        </SpringIn>
       )}
 
       {errored && !failed && (
-        <div className="absolute right-4 top-4 z-10 flex max-w-[320px] items-center gap-2 rounded-2xl border border-star/40 bg-black/85 px-4 py-2.5 text-xs font-semibold text-star backdrop-blur">
+        <SpringIn className="absolute right-4 top-4 z-10 flex max-w-[320px] items-center gap-2 rounded-2xl border border-star/40 bg-black/85 px-4 py-2.5 text-xs font-semibold text-star backdrop-blur">
           <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-star" />
           <span className="flex-1 leading-snug">
             If playback doesn&apos;t start, tap Play inside the player (browsers block
@@ -219,7 +220,7 @@ export function MegaPlayPlayer({
           >
             Reload
           </button>
-        </div>
+        </SpringIn>
       )}
 
       {!loaded && !failed && (

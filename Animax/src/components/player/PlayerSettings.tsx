@@ -1,5 +1,7 @@
 "use client";
 
+import { SpringIn } from "@/components/anim";
+
 /**
  * Player settings panel — exposes ONLY controls that actually work with the
  * MegaPlay embed (which documents no URL parameters): the sub/dub variant and
@@ -19,7 +21,7 @@ export function PlayerSettingsPanel({
   onChange: (patch: Partial<Settings>) => void;
 }) {
   return (
-    <div className="flex flex-col gap-3 pb-8">
+    <SpringIn className="flex flex-col gap-3 pb-8">
       <p className="eyebrow">Privacy</p>
       <PrivacyToggle compact />
 
@@ -44,6 +46,6 @@ export function PlayerSettingsPanel({
       >
         Reset to defaults
       </button>
-    </div>
+    </SpringIn>
   );
 }
