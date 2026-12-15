@@ -13,6 +13,18 @@ import "server-only";
 
 import { getSeries, type AnikotoEpisode, type AnikotoRow } from "./anikoto";
 import { parseSeason, sameFamily } from "./seasons";
+import seedRows from "./anikoto-seed.json";
+
+/**
+ * Stable seed rows (curated; see gen-anikoto-seed.cjs). The recent-anime feed is a
+ * MOVING window — rows drift past MAX_SCAN_PAGES over time and vanish from the
+ * resolver even though /series/{id} still serves them. Seed rows never move: they
+ * are matched first, before the feed scan.
+ */
+const seedBundles: RowBundle[] = (seedRows as unknown as AnikotoRow[]).map((row) => ({
+  row,
+  season: parseSeason(row.title, row.alternative),
+}));
 
 export interface ResolvedStream {
   /** MegaPlay s-2 embed id for the episode. */
@@ -40,7 +52,9 @@ const CONCURRENCY = 6;
 /** page index → rows (module-level; per-instance, 24h semantics via timestamps) */
 const pageCache = new Map<number, { at: number; rows: AnikotoRow[] }>();
 const seriesCache = new Map<string, { at: number; data: Awaited<ReturnType<typeof getSeries>> }>();
-const resolveCache = new Map<string, ResolvedStream | null>();
+const resolveCache = new Map<string, { at: number; value: ResolvedStream | null }>();
+/** Failed resolves ("not found") self-heal quickly instead of sticking for the full TTL. */
+const NEGATIVE_TTL = 5 * 60 * 1000;
 const PAGE_TTL = 24 * 3600 * 1000;
 const MAX_CACHED_PAGES = 200;
 
@@ -58,11 +72,15 @@ async function loadPage(page: number): Promise<AnikotoRow[]> {
   if (!res.ok) throw new Error(`anikoto page ${page}: HTTP ${res.status}`);
   const body = (await res.json()) as { ok?: boolean; data?: AnikotoRow[] };
   const rows = body.ok === false ? [] : (body.data ?? []);
-  if (pageCache.size >= MAX_CACHED_PAGES) {
-    const oldest = [...pageCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
-    if (oldest) pageCache.delete(oldest[0]);
+  // Cache only real catalog rows. An empty/failed page (rate limit, ok:false) must NOT
+  // be cached — a poisoned empty entry makes live episodes look "missing" for PAGE_TTL.
+  if (rows.length > 0) {
+    if (pageCache.size >= MAX_CACHED_PAGES) {
+      const oldest = [...pageCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+      if (oldest) pageCache.delete(oldest[0]);
+    }
+    pageCache.set(page, { at: Date.now(), rows });
   }
-  pageCache.set(page, { at: Date.now(), rows });
   return rows;
 }
 
@@ -111,6 +129,13 @@ async function scanForMatch(opts: {
 }): Promise<RowBundle | null> {
   const limit = Math.min(opts.upToPage ?? MAX_SCAN_PAGES, MAX_SCAN_PAGES);
   let best: Match | null = null;
+  // Pass 0: stable seed rows (immune to feed-position drift). Curated rows are
+  // authoritative — any positive seed match wins without touching the feed.
+  for (const bundle of seedBundles) {
+    const score = scoreRow(bundle, opts);
+    if (score > 0 && (!best || score > best.score)) best = { bundle, score };
+  }
+  if (best) return best.bundle;
   for (let start = 1; start <= limit; start += CONCURRENCY) {
     const batch: number[] = [];
     for (let p = start; p <= Math.min(start + CONCURRENCY - 1, limit); p++) batch.push(p);
@@ -142,7 +167,8 @@ async function resolveTvEpisodeImpl(opts: {
   episodeNumber: number;
 }): Promise<ResolvedStream | null> {
   const cacheKey = `tv:${opts.showTitle}:${opts.seasonNumber}:${opts.episodeNumber}`;
-  if (resolveCache.has(cacheKey)) return resolveCache.get(cacheKey)!;
+  const rcHit = resolveCache.get(cacheKey);
+  if (rcHit && (rcHit.value !== null || Date.now() - rcHit.at < NEGATIVE_TTL)) return rcHit.value;
 
   const family = parseSeason(opts.showTitle, opts.originalTitle).baseKey;
   const bundle = await scanForMatch({
@@ -169,7 +195,7 @@ async function resolveTvEpisodeImpl(opts: {
   }
 
   if (resolveCache.size > 500) resolveCache.clear();
-  resolveCache.set(cacheKey, result);
+  resolveCache.set(cacheKey, { at: Date.now(), value: result });
   return result;
 }
 
@@ -180,7 +206,8 @@ async function resolveMovieStreamImpl(opts: {
   year?: string | null;
 }): Promise<ResolvedStream | null> {
   const cacheKey = `movie:${opts.movieTitle}:${opts.year ?? ""}`;
-  if (resolveCache.has(cacheKey)) return resolveCache.get(cacheKey)!;
+  const rcHit = resolveCache.get(cacheKey);
+  if (rcHit && (rcHit.value !== null || Date.now() - rcHit.at < NEGATIVE_TTL)) return rcHit.value;
 
   const family = parseSeason(opts.movieTitle, opts.originalTitle).baseKey;
   const bundle = await scanForMatch({ family, seasonNumber: null, year: opts.year });
@@ -200,7 +227,7 @@ async function resolveMovieStreamImpl(opts: {
   }
 
   if (resolveCache.size > 500) resolveCache.clear();
-  resolveCache.set(cacheKey, result);
+  resolveCache.set(cacheKey, { at: Date.now(), value: result });
   return result;
 }
 

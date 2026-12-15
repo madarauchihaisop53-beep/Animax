@@ -44,12 +44,22 @@ export function IntroOverlay() {
       /* private mode */
     }
     setPhase("play");
-    const prevOverflow = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    return () => {
-      document.documentElement.style.overflow = prevOverflow;
-    };
+    return;
   }, []);
+
+  // Scroll lock while the curtain is up. Released the moment the exit starts
+  // — the overlay renders null at "done" but stays mounted, so an unmount
+  // cleanup would never run (this lock was the site-wide scroll killer).
+  useEffect(() => {
+    if (phase === "play") {
+      const prev = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = "hidden";
+      return () => {
+        document.documentElement.style.overflow = prev;
+      };
+    }
+    return;
+  }, [phase]);
 
   // Build timelines (plain imports — no scope needed for a one-shot overlay;
   // everything is explicitly torn down here).

@@ -221,9 +221,17 @@ export function WatchShell(props: WatchShellProps) {
             <span className="text-5xl">🎞️</span>
             <p className="text-lg font-semibold text-white">No stream for this episode yet</p>
             <p className="max-w-md text-sm text-muted">
-              The stream catalog doesn&apos;t list this episode yet. Try the dubbed version or check
-              back later.
+              The stream catalog didn&apos;t return this episode — that&apos;s usually
+              temporary (the upstream catalog is briefly busy). Try again in a
+              moment, or switch to the dubbed version below.
             </p>
+            <button
+              data-tv-focus
+              onClick={() => router.refresh()}
+              className="app-button btn-primary px-5 py-2.5 text-sm font-semibold"
+            >
+              Try again
+            </button>
           </div>
         )}
       </div>
