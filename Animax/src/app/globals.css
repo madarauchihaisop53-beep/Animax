@@ -479,3 +479,49 @@ body {
   background-size: 600px 100%;
   animation: shimmer 1.6s linear infinite;
 }
+
+/* ============================================================
+   anime.js motion system (see src/lib/anim/) — Phase 1
+   ============================================================ */
+.font-cinzel {
+  font-family: var(--font-cinzel), "Times New Roman", serif;
+}
+
+/* Pre-paint hide for choreography targets — only when JS is running
+   (html.js-motion) AND motion is allowed. The reveal animations bring these
+   to their rest styles (identical to today's visuals) via inline styles.
+   If animation setup ever fails, js-motion is removed and everything shows. */
+@media (prefers-reduced-motion: no-preference) {
+  .js-motion [data-hero-word],
+  .js-motion [data-hero-sub],
+  .js-motion [data-hero-chips] > *,
+  .js-motion [data-hero-cta] > *,
+  .js-motion [data-hero-art],
+  .js-motion [data-split-word] {
+    opacity: 0;
+  }
+  .js-motion [data-intro-tick] {
+    transform: scaleY(0);
+    transform-origin: 50% 100%;
+  }
+}
+
+/* Cinematic intro: visible from first paint only when the pre-paint script
+   decided it should play (html.animax-intro). */
+[data-intro-root] { display: none; }
+.animax-intro [data-intro-root] { display: block; }
+
+/* Reduced-motion: kill CSS entrance/ambient keyframes entirely (anime.js
+   never creates animations in this mode — see lib/anim/motion.ts). The
+   spinner keeps its functional rotation. */
+@media (prefers-reduced-motion: reduce) {
+  .fade-up,
+  .stagger > *,
+  .drift-a, .drift-b, .drift-c,
+  .skeleton-shimmer,
+  .pulse-soft {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+}

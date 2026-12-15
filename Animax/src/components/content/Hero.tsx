@@ -1,7 +1,12 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useRef } from "react";
 import { imageUrl } from "@/lib/images";
 import type { TmdbListResult } from "@/lib/tmdb";
+import { heroTimeline } from "@/lib/anim/timelines";
+import { useAnimeScope } from "@/components/anim";
 import { PlayButtons } from "./PlayButtons";
 
 const HERO_TAGLINES = [
@@ -32,9 +37,21 @@ export function Hero({ item, genres = [] }: { item: TmdbListResult; genres?: str
   const title = titleOf(item);
   const isMovie = mediaType === "movie";
   const tagline = HERO_TAGLINES[Math.abs((item.id ?? 0) + (item.vote_count ?? 0)) % HERO_TAGLINES.length];
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  // Hero choreography: artwork settle + title words + chips + CTAs, staged.
+  useAnimeScope(() => {
+    const root = sectionRef.current;
+    if (!root) return;
+    const tl = heroTimeline(root);
+    return () => {
+      tl.pause();
+    };
+  }, [item.id]);
 
   return (
     <section
+      ref={sectionRef}
       data-tv-focus
       className="relative isolate overflow-hidden"
       style={{ minHeight: "clamp(560px, 82vh, 860px)" }}
@@ -49,6 +66,7 @@ export function Hero({ item, genres = [] }: { item: TmdbListResult; genres?: str
       {/* backdrop */}
       <div className="absolute inset-0 -z-10">
         <Image
+          data-hero-art
           src={imageUrl(item.backdrop_path, "original") || "/placeholder-backdrop.svg"}
           alt=""
           fill
@@ -63,7 +81,7 @@ export function Hero({ item, genres = [] }: { item: TmdbListResult; genres?: str
 
       <div className="mx-auto flex w-full max-w-[1800px] flex-col justify-end px-4 pb-16 pt-28 sm:px-6 lg:px-10 lg:pb-20 lg:pt-32" style={{ minHeight: "clamp(560px, 82vh, 860px)" }}>
         <div className="max-w-[880px]">
-          <div className="fade-up flex flex-wrap items-center gap-2.5">
+          <div data-hero-chips className="flex flex-wrap items-center gap-2.5">
             <span className="badge-star badge">
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 2.5l2.9 6.2 6.6.9-4.8 4.7 1.2 6.7L12 17.6l-5.9 3.4 1.2-6.7L2.5 9.6l6.6-.9z" />
@@ -76,20 +94,28 @@ export function Hero({ item, genres = [] }: { item: TmdbListResult; genres?: str
           </div>
 
           <h1
-            className="display-title text-shadow-hero fade-up mt-5 max-w-[950px] text-white"
-            style={{ fontSize: "clamp(3.2rem, 8.5vw, 7.2rem)", animationDelay: "0.08s" }}
+            aria-label={title}
+            className="display-title text-shadow-hero mt-5 max-w-[950px] text-white"
+            style={{ fontSize: "clamp(3.2rem, 8.5vw, 7.2rem)" }}
           >
-            {title}
+            {title.split(" ").map((w, i) => (
+              <span key={`${w}-${i}`}>
+                {i > 0 ? " " : null}
+                <span data-hero-word aria-hidden className="inline-block will-change-transform">
+                  {w}
+                </span>
+              </span>
+            ))}
           </h1>
 
           <p
-            className="fade-up mt-5 max-w-[620px] text-base leading-relaxed text-white/75 sm:text-lg line-clamp-3"
-            style={{ animationDelay: "0.16s" }}
+            data-hero-sub
+            className="mt-5 max-w-[620px] text-base leading-relaxed text-white/75 sm:text-lg line-clamp-3"
           >
             {overviewOf(item)}
           </p>
 
-          <div className="fade-up mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: "0.24s" }}>
+          <div data-hero-cta className="mt-8 flex flex-wrap items-center gap-3">
             <PlayButtons mediaType={mediaType} id={item.id} title={title} posterPath={item.poster_path ?? null} voteAverage={item.vote_average ?? null} />
             <Link
               href={isMovie ? `/movie/${item.id}` : `/series/${item.id}`}
