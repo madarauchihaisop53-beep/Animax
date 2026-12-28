@@ -27,27 +27,34 @@ export function MobileTabBar() {
   const pathname = usePathname();
   const barRef = useRef<HTMLDivElement | null>(null);
   const indRef = useRef<HTMLSpanElement | null>(null);
-  usePressZone(barRef);
+  const isWatch = pathname.startsWith("/watch/");
+  usePressZone(barRef, !isWatch);
 
   // Sliding active indicator (anime.js) — snaps instantly under reduced motion.
   useEffect(() => {
-    const bar = barRef.current;
-    const ind = indRef.current;
-    if (!bar || !ind) return;
-    const active = bar.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!active) {
-      ind.style.opacity = "0";
-      return;
-    }
-    if (!canAnimate()) {
-      const base = bar.getBoundingClientRect();
-      const t = active.getBoundingClientRect();
-      ind.style.transform = `translateX(${t.left - base.left}px)`;
-      ind.style.width = `${t.width}px`;
-      ind.style.opacity = "1";
-      return;
-    }
-    slideIndicator(ind, active, bar);
+    const sync = (animateMove: boolean) => {
+      const bar = barRef.current;
+      const ind = indRef.current;
+      if (!bar || !ind) return;
+      const active = bar.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!active || active.offsetWidth === 0) {
+        ind.style.opacity = "0";
+        return;
+      }
+      if (!animateMove || !canAnimate()) {
+        const base = bar.getBoundingClientRect();
+        const t = active.getBoundingClientRect();
+        ind.style.transform = `translateX(${t.left - base.left}px)`;
+        ind.style.width = `${t.width}px`;
+        ind.style.opacity = "1";
+        return;
+      }
+      slideIndicator(ind, active, bar);
+    };
+    sync(true);
+    const onResize = () => sync(false);
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => window.removeEventListener("resize", onResize);
   }, [pathname]);
 
   if (pathname.startsWith("/watch/")) return null;
@@ -55,7 +62,7 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Primary mobile"
-      className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-3 lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       <div ref={barRef} className="glass relative flex w-full max-w-md items-center justify-between gap-1 rounded-full px-2 py-1.5 shadow-[0_10px_36px_rgba(0,0,0,0.55)]">
         <span ref={indRef} className="nav-indicator" aria-hidden />

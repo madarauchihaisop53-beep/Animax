@@ -6,11 +6,14 @@ export function formatYear(date?: string | null): string {
 
 export function formatDate(date?: string | null): string {
   if (!date) return "—";
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : new Date(date);
+  if (Number.isNaN(parsed.getTime())) return date;
   try {
-    return new Date(date).toLocaleDateString("en-US", {
+    return parsed.toLocaleDateString("en-US", {
       year: "numeric",
       month: "short",
       day: "numeric",
+      timeZone: /^\d{4}-\d{2}-\d{2}$/.test(date) ? "UTC" : undefined,
     });
   } catch {
     return date;

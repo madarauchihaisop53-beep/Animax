@@ -26,20 +26,29 @@
 }
 
 /* ============ base ============ */
-* { border-color: var(--color-line); }
-html { scroll-behavior: smooth; }
-body {
-  background: #000;
-  color: #f4f4f6;
-  font-family: var(--font-ui);
-  -webkit-font-smoothing: antialiased;
-  min-height: 100vh;
-  /* NOTE: never set overflow-x on <body>/<html> here — it propagates to the
-     viewport and kills document scrolling (overflow-y: visible flips to
-     hidden). Horizontal overflow is contained per-component (.aurora,
-     .row-scroller) instead. */
+@layer base {
+  * { border-color: var(--color-line); }
+  html { scroll-behavior: smooth; }
+  body {
+    background: #000;
+    color: #f4f4f6;
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    /* NOTE: never set overflow-x on <body>/<html> here — it propagates to the
+       viewport and kills document scrolling (overflow-y: visible flips to
+       hidden). Horizontal overflow is contained per-component (.aurora,
+       .row-scroller) instead. */
+  }
+  ::selection { background: rgba(245, 185, 66, 0.45); color: #fff; }
+  /* Interactive light: gold core, azure afterglow */
+  :focus-visible {
+    outline: 2px solid rgba(245, 185, 66, 0.85);
+    outline-offset: 2px;
+    border-radius: 6px;
+    box-shadow: 0 0 0 5px rgba(59, 130, 246, 0.22);
+  }
 }
-::selection { background: rgba(245, 185, 66, 0.45); color: #fff; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: #000; }
@@ -49,12 +58,6 @@ body {
   border: 2px solid #000;
 }
 ::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #f5b942, #ef7b2f); }
-
-:focus-visible {
-  outline: 2px solid rgba(245, 185, 66, 0.8);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
 
 /* ============ texture & light ============ */
 .grain::before {
@@ -79,6 +82,9 @@ body {
   filter: blur(120px);
   opacity: 0.22;
   will-change: transform;
+}
+@media (max-width: 640px) {
+  .aurora-blob { filter: blur(72px); }
 }
 .aurora-gold { background: #f5b942; }
 .aurora-amber { background: #ef7b2f; }
@@ -132,7 +138,7 @@ body {
   border: 1px solid var(--color-line);
 }
 
-/* gradient hairline border on hover */
+/* gradient hairline border on hover (gold ring + azure depth) */
 .glow-border {
   position: relative;
   transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1), box-shadow 0.35s ease;
@@ -143,7 +149,7 @@ body {
   inset: -1px;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(135deg, rgba(245, 185, 66, 0.8), rgba(239, 123, 47, 0.6), rgba(255, 217, 160, 0.45));
+  background: radial-gradient(60% 60% at 50% 0%, rgba(245, 185, 66, 0.22), rgba(59, 130, 246, 0.16) 55%, transparent 78%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -155,7 +161,10 @@ body {
 .glow-border:hover::after { opacity: 1; }
 .glow-border:hover {
   transform: translateY(-6px);
-  box-shadow: 0 18px 46px -14px rgba(245, 185, 66, 0.3), 0 8px 22px -10px rgba(239, 123, 47, 0.16);
+  box-shadow:
+    0 0 0 1px rgba(245, 185, 66, 0.38),
+    0 12px 44px -12px rgba(59, 130, 246, 0.38),
+    0 22px 54px -18px rgba(245, 185, 66, 0.3);
 }
 
 /* ============ buttons ============ */
@@ -168,7 +177,7 @@ body {
   font-family: var(--font-ui);
   font-weight: 600;
   letter-spacing: 0.02em;
-  transition: all 0.3s cubic-bezier(0.2, 0.7, 0.3, 1);
+  transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.3, 1), background-color 0.3s ease, background-position 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, color 0.3s ease, opacity 0.3s ease;
   cursor: pointer;
   position: relative;
   overflow: hidden;
@@ -231,7 +240,7 @@ body {
   color: var(--color-muted);
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: all 0.25s ease;
+  transition: transform 0.25s ease, color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -266,13 +275,14 @@ body {
 /* ============ nav ============ */
 .pill-nav {
   position: relative;
-  padding: 0.55rem 1.15rem;
+  padding: 0.55rem 0.9rem;
   border-radius: 9999px;
   color: var(--color-muted);
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   letter-spacing: 0.02em;
-  transition: color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+  white-space: nowrap;
+  transition: color 0.25s ease, background-color 0.25s ease, transform 0.25s ease;
 }
 .pill-nav:hover { color: #fff; background: rgba(255, 255, 255, 0.06); transform: translateY(-1px); }
 .pill-nav-active {
@@ -298,7 +308,7 @@ body {
   left: 0;
   height: 2px;
   z-index: 90;
-  background: linear-gradient(90deg, #ffd9a0, #f5b942, #ef7b2f);
+  background: linear-gradient(90deg, #ffd9a0, #f5b942 35%, #4f8ff7 78%, #3b82f6);
   transform-origin: 0 50%;
   width: 100%;
   transition: transform 0.1s linear;
@@ -458,7 +468,7 @@ body {
   left: 5%;
   right: 5%;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(245, 185, 66, 0.5), rgba(239, 123, 47, 0.4), transparent);
+  background: linear-gradient(90deg, transparent, rgba(245, 185, 66, 0.5), rgba(59, 130, 246, 0.5), transparent);
 }
 
 [data-tv-focus]:focus-visible {
@@ -478,14 +488,21 @@ body {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .row-scroller { scrollbar-width: none; }
 .row-scroller::-webkit-scrollbar { display: none; }
+.row-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
 .progress-bar {
   background: linear-gradient(90deg, #ffd9a0, #f5b942, #ef7b2f);
   border-radius: 9999px;
   height: 100%;
 }
+/* Skeleton shimmer — gold→azure sweep (CSS infinite, zero-JS) */
 .skeleton-shimmer {
-  background: linear-gradient(90deg, #0c0c10 0%, #17171d 45%, #0c0c10 90%);
-  background-size: 600px 100%;
+  background:
+    linear-gradient(105deg, rgba(31, 31, 38, 0) 30%, rgba(245, 185, 66, 0.13) 46%, rgba(59, 130, 246, 0.13) 54%, rgba(31, 31, 38, 0) 70%),
+    linear-gradient(180deg, #17171c, #121216);
+  background-size: 220% 100%, 100% 100%;
   animation: shimmer 1.6s linear infinite;
 }
 
@@ -552,31 +569,6 @@ body {
   color: transparent;
 }
 
-/* Interactive light: gold core, azure afterglow */
-:focus-visible {
-  outline: 2px solid rgba(245, 185, 66, 0.85);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 5px rgba(59, 130, 246, 0.22);
-}
-
-.scroll-progress {
-  background: linear-gradient(90deg, #ffd9a0, #f5b942 35%, #4f8ff7 78%, #3b82f6) !important;
-}
-.edge-light {
-  background: linear-gradient(90deg, transparent, rgba(245, 185, 66, 0.5), rgba(59, 130, 246, 0.5), transparent) !important;
-}
-
-/* Richer card glow: gold ring + azure depth */
-.glow-border::after {
-  background: radial-gradient(60% 60% at 50% 0%, rgba(245, 185, 66, 0.22), rgba(59, 130, 246, 0.16) 55%, transparent 78%) !important;
-}
-.glow-border:hover {
-  box-shadow:
-    0 0 0 1px rgba(245, 185, 66, 0.38),
-    0 12px 44px -12px rgba(59, 130, 246, 0.38),
-    0 22px 54px -18px rgba(245, 185, 66, 0.3) !important;
-}
-
 /* Card interaction layer */
 .card-perspective { perspective: 900px; }
 .card-glare {
@@ -600,14 +592,6 @@ body {
   transition: none;
 }
 .js-motion .pill-nav-active::after { display: none; }
-
-/* Skeleton shimmer — richer gold→azure sweep (CSS infinite, zero-JS) */
-.skeleton-shimmer {
-  background:
-    linear-gradient(105deg, rgba(31, 31, 38, 0) 30%, rgba(245, 185, 66, 0.13) 46%, rgba(59, 130, 246, 0.13) 54%, rgba(31, 31, 38, 0) 70%),
-    linear-gradient(180deg, #17171c, #121216) !important;
-  background-size: 220% 100%, 100% 100% !important;
-}
 
 /* Primary button sheen sweep (gold→azure) */
 .sheen { position: relative; overflow: hidden; }
@@ -640,5 +624,5 @@ body {
 
 /* Mobile tab bar clearance (the floating bar is watch-page aware) */
 @media (max-width: 1023px) {
-  body { padding-bottom: 88px; }
+  body { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
 }

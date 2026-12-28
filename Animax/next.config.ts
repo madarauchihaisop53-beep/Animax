@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 86400,
     // Anikoto catalogue artwork: posters on their CDN, banners via AniList CDN.
     remotePatterns: [
       {
@@ -33,6 +35,19 @@ const nextConfig: NextConfig = {
     // Smart TV browsers are slow at decoding huge images; keep sizes sane.
     deviceSizes: [360, 480, 640, 750, 828, 1080, 1280],
     imageSizes: [92, 154, 185, 300, 342, 500, 780],
+  },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
   },
 };
 

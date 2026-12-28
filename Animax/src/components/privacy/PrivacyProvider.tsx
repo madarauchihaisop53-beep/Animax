@@ -14,6 +14,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -124,8 +125,19 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [dialog]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  const contextValue = useMemo(
+    () => ({ enabled, setEnabled, blockedCount }),
+    [enabled, setEnabled, blockedCount],
+  );
+
   return (
-    <PrivacyContext.Provider value={{ enabled, setEnabled, blockedCount }}>
+    <PrivacyContext.Provider value={contextValue}>
       {children}
 
       {/* toast */}
@@ -146,6 +158,9 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
           role="dialog"
           aria-modal="true"
           aria-label="Suspicious destination"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDialog(null);
+          }}
           className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <div className="glass w-full max-w-lg rounded-2xl p-6">
@@ -160,7 +175,9 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
                   (<span className="text-star">{dialog.verdict.reasons.join(", ")}</span>)
                 </>
               )}
-              . Only continue if you trust it.
+              . {dialog.verdict.reasons.includes("dangerous-scheme")
+                ? "This URL scheme is blocked for your safety."
+                : "Only continue if you trust it."}
             </p>
             <p className="mt-3 break-all rounded-lg bg-black/40 p-3 text-xs text-muted">
               {dialog.url}
@@ -174,17 +191,19 @@ export function PrivacyProvider({ children }: { children: React.ReactNode }) {
               >
                 Stay on Animax
               </button>
-              <button
-                data-tv-focus
-                onClick={() => {
-                  const { proceed } = dialog;
-                  setDialog(null);
-                  proceed();
-                }}
-                className="rounded-xl border border-danger/40 bg-danger/15 px-5 py-2.5 font-semibold text-danger hover:bg-danger/25"
-              >
-                Continue anyway
-              </button>
+              {!dialog.verdict.reasons.includes("dangerous-scheme") && (
+                <button
+                  data-tv-focus
+                  onClick={() => {
+                    const { proceed } = dialog;
+                    setDialog(null);
+                    proceed();
+                  }}
+                  className="rounded-xl border border-danger/40 bg-danger/15 px-5 py-2.5 font-semibold text-danger hover:bg-danger/25"
+                >
+                  Continue anyway
+                </button>
+              )}
             </div>
           </div>
         </div>

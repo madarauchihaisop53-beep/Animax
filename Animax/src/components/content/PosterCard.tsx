@@ -32,7 +32,7 @@ export function PosterCard({
       aria-label={`Open ${item.title}`}
       data-tv-focus
     >
-      <div ref={tiltRef} className="poster-frame will-change-transform" style={{ aspectRatio: aspect }}>
+      <div ref={tiltRef} className="poster-frame" style={{ aspectRatio: aspect }}>
         <Image
           src={imageUrl(item.posterPath, "w500") || "/placeholder-poster.svg"}
           alt={item.title}
@@ -49,7 +49,7 @@ export function PosterCard({
         ) : null}
         <div className="poster-play">
           <div className="poster-play-glyph">
-            <svg className="ml-0.5 h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <svg className="ml-0.5 h-6 w-6 text-[#1a1206]" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <path d="M8 5.5v13l11-6.5z" />
             </svg>
           </div>

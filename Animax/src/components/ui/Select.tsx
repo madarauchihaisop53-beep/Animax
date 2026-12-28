@@ -3,6 +3,7 @@
 /** Remote-friendly native select. */
 export function Select({
   label,
+  ariaLabel,
   value,
   onChange,
   options,
@@ -10,6 +11,7 @@ export function Select({
   id,
 }: {
   label?: string;
+  ariaLabel?: string;
   value: string;
   onChange: (value: string) => void;
   options: { value: string; label: string }[];
@@ -26,6 +28,7 @@ export function Select({
       )}
       <select
         id={selectId}
+        aria-label={!label ? ariaLabel : undefined}
         data-tv-focus
         className="app-select w-full rounded-xl border border-line bg-panel-2 px-4 py-3 pr-10 text-base text-white"
         value={value}

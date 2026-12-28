@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const movie = await getMovieDetails(id);
     return {
-      title: `${movie.title} — Animax`,
+      title: movie.title,
       description: movie.overview || `Watch ${movie.title} on Animax.`,
     };
   } catch (err) {
@@ -50,7 +50,7 @@ export default async function MovieDetailsPage({ params }: Props) {
       <section className="relative">
         <div className="absolute inset-x-0 top-0 h-[44vh] min-h-[300px] overflow-hidden">
           {backdrop && (
-            <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover object-top" />
+            <Image src={backdrop} alt="" fill priority fetchPriority="high" sizes="100vw" className="object-cover object-top" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/25" />
           <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/75 to-ink/10" />
@@ -59,7 +59,13 @@ export default async function MovieDetailsPage({ params }: Props) {
         <div className="relative mx-auto flex w-full max-w-[1800px] flex-col gap-8 px-4 pt-10 pb-2 sm:px-6 lg:flex-row lg:gap-10 lg:px-10">
           <div className="relative mx-auto aspect-[2/3] w-52 shrink-0 overflow-hidden rounded-2xl ring-1 ring-white/12 shadow-2xl shadow-black/60 sm:w-64 lg:mx-0 lg:w-72">
             {poster ? (
-              <Image src={poster} alt={movie.title} fill priority sizes="288px" className="object-cover" />
+              <Image
+                src={poster}
+                alt={movie.title}
+                fill
+                sizes="(max-width: 639px) 208px, (max-width: 1023px) 256px, 288px"
+                className="object-cover"
+              />
             ) : (
               <div className="flex h-full items-center justify-center text-5xl text-faint">🎞️</div>
             )}

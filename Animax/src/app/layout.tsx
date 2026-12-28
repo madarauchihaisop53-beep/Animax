@@ -4,6 +4,7 @@ import "./globals.css";
 import { SiteHeader } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
+import { TvNavProvider } from "@/components/layout/TvNavProvider";
 import { PrivacyProvider } from "@/components/privacy/PrivacyProvider";
 import { IntroOverlay, MotionProvider } from "@/components/anim";
 
@@ -11,6 +12,7 @@ const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
+  preload: false,
 });
 
 const bebas = Bebas_Neue({
@@ -28,7 +30,7 @@ const space = Space_Grotesk({
 
 const cinzel = Cinzel({
   subsets: ["latin"],
-  weight: ["400", "600", "700"],
+  weight: "600",
   variable: "--font-cinzel",
   display: "swap",
 });
@@ -64,17 +66,23 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${inter.variable} ${bebas.variable} ${space.variable} ${cinzel.variable}`}>
+      <head>
+        <link rel="preconnect" href="https://image.tmdb.org" />
+        <link rel="dns-prefetch" href="https://megaplay.buzz" />
+      </head>
       <body className="grain bg-ink text-white font-sans antialiased selection:bg-accent/40">
         <script dangerouslySetInnerHTML={{ __html: PREPAINT_MOTION }} />
         <PrivacyProvider>
-          <MotionProvider />
-          <IntroOverlay />
-          <div className="relative flex min-h-screen w-full flex-col">
-            <SiteHeader />
-            <main className="relative z-10 flex-1">{children}</main>
-            <Footer />
-            <MobileTabBar />
-          </div>
+          <TvNavProvider>
+            <MotionProvider />
+            <IntroOverlay />
+            <div className="relative flex min-h-screen w-full flex-col">
+              <SiteHeader />
+              <main className="relative z-10 flex-1">{children}</main>
+              <Footer />
+              <MobileTabBar />
+            </div>
+          </TvNavProvider>
         </PrivacyProvider>
       </body>
     </html>

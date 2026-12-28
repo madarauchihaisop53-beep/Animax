@@ -8,21 +8,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { MediaGrid } from "@/components/content/MediaGrid";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { Spinner } from "@/components/ui/Spinner";
+import { useDebouncedValue } from "@/hooks/useDebounced";
 import { apiGet } from "@/lib/client-api";
 import { GENRES } from "@/lib/genres";
-import type { TmdbListResult, TmdbPaged, MediaType } from "@/lib/tmdb";
+import type { TmdbListResult, TmdbPaged } from "@/lib/tmdb";
 import { toCardItems, mediaTypeOf, isAnimeResult } from "@/lib/search-utils";
-
-function useDebouncedValue(value: string, delay = 300): string {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), delay);
-    return () => clearTimeout(t);
-  }, [value, delay]);
-  return v;
-}
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
@@ -55,12 +48,12 @@ export default function SearchPage() {
       return;
     }
     const url = new URL(window.location.href);
-    if (query.trim()) url.searchParams.set("q", query.trim());
+    if (debouncedQuery) url.searchParams.set("q", debouncedQuery);
     else url.searchParams.delete("q");
     window.history.replaceState(null, "", url.toString());
-  }, [query]);
+  }, [debouncedQuery]);
 
-  // Live search against TMDb.
+  // Live search against TMDb (cancels stale in-flight requests).
   useEffect(() => {
     const id = ++reqId.current;
     if (!debouncedQuery) {
@@ -69,22 +62,31 @@ export default function SearchPage() {
       setLoading(false);
       return;
     }
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
     (async () => {
       try {
-        const data = await apiGet<TmdbPaged<TmdbListResult>>("search/multi", {
-          query: debouncedQuery,
-          page: 1,
-        });
-        if (id !== reqId.current) return;
+        const data = await apiGet<TmdbPaged<TmdbListResult>>(
+          "search/multi",
+          {
+            query: debouncedQuery,
+            page: 1,
+          },
+          controller.signal,
+        );
+        if (id !== reqId.current || controller.signal.aborted) return;
         setResults(data.results.filter(isAnimeResult).filter((r) => mediaTypeOf(r) !== null));
       } catch (e) {
-        if (id === reqId.current) setError((e as Error).message || "Search failed.");
+        if (id === reqId.current && !controller.signal.aborted) {
+          setResults([]);
+          setError((e as Error).message || "Search failed.");
+        }
       } finally {
-        if (id === reqId.current) setLoading(false);
+        if (id === reqId.current && !controller.signal.aborted) setLoading(false);
       }
     })();
+    return () => controller.abort();
   }, [debouncedQuery]);
 
   const filtered = useMemo(() => {
@@ -109,85 +111,85 @@ export default function SearchPage() {
   const idJump = /^\d+$/.test(debouncedQuery) ? debouncedQuery : null;
 
   return (
-    <div className="mx-auto w-full max-w-[1800px] px-4 pb-14 sm:px-6 lg:px-10">
-      <div className="mb-6 max-w-3xl">
-        <h1 className="text-display text-4xl text-white sm:text-5xl">Search</h1>
-        <p className="mt-2 text-sm text-muted">
-          Searches the full anime catalog — every show, every season, and anime movies.
-        </p>
-      </div>
+    <div className="pb-14">
+      <PageHeader
+        title="Search"
+        subtitle="Searches the full anime catalog — every show, every season, and anime movies."
+      />
+      <div className="mx-auto mt-8 w-full max-w-[1800px] px-4 sm:px-6 lg:px-10">
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            ref={inputRef}
+            type="search"
+            aria-label="Search anime titles or TMDB ID"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search titles, or type a TMDB series ID…"
+            className="glass-strong min-w-[260px] flex-1 rounded-xl px-4 py-3 text-base text-white outline-none ring-1 ring-white/12 placeholder:text-muted focus:ring-accent/60"
+          />
+          <Select
+            ariaLabel="Filter by type"
+            value={type}
+            onChange={setType}
+            options={[
+              { value: "", label: "All types" },
+              { value: "tv", label: "Series" },
+              { value: "movie", label: "Movies" },
+            ]}
+          />
+          <Select
+            ariaLabel="Filter by genre"
+            value={genre}
+            onChange={setGenre}
+            options={[{ value: "", label: "Any genre" }, ...GENRES.map((g) => ({ value: String(g.id), label: g.name }))]}
+          />
+          <Select
+            ariaLabel="Filter by year"
+            value={year}
+            onChange={setYear}
+            options={[{ value: "", label: "Any year" }, ...years.map((y) => ({ value: y, label: y }))]}
+          />
+          <Select
+            ariaLabel="Sort results"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: "relevance", label: "Best match" },
+              { value: "score", label: "Top rated" },
+              { value: "year", label: "Newest" },
+              { value: "title", label: "A–Z" },
+            ]}
+          />
+        </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          ref={inputRef}
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search titles, or type a TMDB series ID…"
-          className="glass-strong min-w-[260px] flex-1 rounded-xl px-4 py-3 text-base text-white outline-none ring-1 ring-white/12 placeholder:text-muted focus:ring-accent/60"
-        />
-        <Select
-          value={type}
-          onChange={setType}
-          options={[
-            { value: "", label: "All types" },
-            { value: "tv", label: "Series" },
-            { value: "movie", label: "Movies" },
-          ]}
-        />
-        <Select
-          value={genre}
-          onChange={setGenre}
-          options={[{ value: "", label: "Any genre" }, ...GENRES.map((g) => ({ value: String(g.id), label: g.name }))]}
-        />
-        <Select
-          value={year}
-          onChange={setYear}
-          options={[{ value: "", label: "Any year" }, ...years.map((y) => ({ value: y, label: y }))]}
-        />
-        <Select
-          value={sort}
-          onChange={setSort}
-          options={[
-            { value: "relevance", label: "Best match" },
-            { value: "score", label: "Top rated" },
-            { value: "year", label: "Newest" },
-            { value: "title", label: "A–Z" },
-          ]}
-        />
-      </div>
+        {idJump && (
+          <p className="mt-4 text-sm text-muted">
+            Open directly:{" "}
+            <Link href={`/series/${idJump}`} className="text-accent underline">
+              series #{idJump}
+            </Link>{" "}
+            ·{" "}
+            <Link href={`/movie/${idJump}`} className="text-accent underline">
+              movie #{idJump}
+            </Link>
+          </p>
+        )}
 
-      {idJump && (
-        <p className="mt-4 text-sm text-muted">
-          Open directly:{" "}
-          <Link href={`/series/${idJump}`} className="text-accent underline">
-            series #{idJump}
-          </Link>{" "}
-          ·{" "}
-          <Link href={`/movie/${idJump}`} className="text-accent underline">
-            movie #{idJump}
-          </Link>
-        </p>
-      )}
-
-      <div className="mt-8">
-        {loading && (
-          <div className="flex items-center justify-center gap-3 py-16 text-muted">
-            <Spinner label="Searching" /> Searching the catalog…
-          </div>
-        )}
-        {error && <p className="py-10 text-center text-sm text-danger">{error}</p>}
-        {!loading && !error && debouncedQuery && filtered.length === 0 && (
-          <div className="glass rounded-2xl p-10 text-center text-muted">
-            No anime matches for “{debouncedQuery}”. Try a different spelling or clear the filters.
-          </div>
-        )}
-        {!debouncedQuery && !loading && (
-          <div className="glass rounded-2xl p-10 text-center text-muted">
-            Start typing to search — e.g. “Black Clover”, “Frieren”, or “Doraemon”.
-          </div>
-        )}
-        {filtered.length > 0 && <MediaGrid items={filtered} />}
+        <div className="mt-8">
+          {loading && <Spinner label="Searching the catalog" />}
+          {error && <p className="py-10 text-center text-sm text-danger">{error}</p>}
+          {!loading && !error && debouncedQuery && filtered.length === 0 && (
+            <div className="glass rounded-2xl p-10 text-center text-muted">
+              No anime matches for “{debouncedQuery}”. Try a different spelling or clear the filters.
+            </div>
+          )}
+          {!debouncedQuery && !loading && (
+            <div className="glass rounded-2xl p-10 text-center text-muted">
+              Start typing to search — e.g. “Black Clover”, “Frieren”, or “Doraemon”.
+            </div>
+          )}
+          {filtered.length > 0 && <MediaGrid items={filtered} />}
+        </div>
       </div>
     </div>
   );

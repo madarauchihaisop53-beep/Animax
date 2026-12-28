@@ -8,9 +8,19 @@
 
 export type DeviceTier = "A" | "B" | "C";
 
+let reducedMotionMql: MediaQueryList | null = null;
+let hoverMql: MediaQueryList | null = null;
+
 export function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return true;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reducedMotionMql) reducedMotionMql = window.matchMedia("(prefers-reduced-motion: reduce)");
+  return reducedMotionMql.matches;
+}
+
+export function canHover(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  if (!hoverMql) hoverMql = window.matchMedia("(hover: hover)");
+  return hoverMql.matches;
 }
 
 export function canAnimate(): boolean {
@@ -23,18 +33,21 @@ export function canAnimate(): boolean {
  * 1–2 cores while being perfectly fast. Tier C keeps the logo intro (faster,
  * no scramble) but skips decorative flourishes.
  */
+let cachedTier: DeviceTier | null = null;
 export function getDeviceTier(): DeviceTier {
+  if (cachedTier) return cachedTier;
   try {
     const nav = navigator as Navigator & {
       deviceMemory?: number;
       connection?: { saveData?: boolean };
     };
-    if (nav.connection?.saveData) return "C";
-    const mem = nav.deviceMemory ?? 8;
-    if (mem <= 2) return "C";
-    if (mem <= 4) return "B";
-    return "A";
+    if (nav.connection?.saveData) cachedTier = "C";
+    else {
+      const mem = nav.deviceMemory ?? 8;
+      cachedTier = mem <= 2 ? "C" : mem <= 4 ? "B" : "A";
+    }
   } catch {
-    return "A";
+    cachedTier = "A";
   }
+  return cachedTier;
 }

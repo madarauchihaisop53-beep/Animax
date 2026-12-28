@@ -6,7 +6,7 @@ import {
   isAnimeItem,
   type TmdbListResult,
 } from "@/lib/tmdb";
-import { toCardItems, titleOf, yearOf, mediaTypeOf, hrefOf } from "@/lib/map";
+import { toCardItems } from "@/lib/map";
 import { GENRES } from "@/lib/genres";
 import { Hero } from "@/components/content/Hero";
 import { RowSection } from "@/components/content/RowSection";
@@ -44,15 +44,9 @@ export default async function HomePage() {
     (popular?.results ?? []).find((r) => r.backdrop_path && r.overview) ??
     (popular?.results ?? [])[0];
 
-  const featuredGenres = featured
-    ? (featured.genre_ids ?? [])
-        .map((id) => GENRES.find((g) => g.id === id)?.name)
-        .filter((n): n is string => !!n)
-    : [];
-
   return (
     <div className="pb-10">
-      {featured && <Hero item={featured} genres={featuredGenres} />}
+      {featured && <Hero item={featured} />}
 
       <LibraryHint />
 

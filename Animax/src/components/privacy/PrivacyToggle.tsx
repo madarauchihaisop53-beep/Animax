@@ -46,8 +46,8 @@ export function PrivacyToggle({ compact = false }: { compact?: boolean }) {
         }`}
       >
         <span
-          className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow-md transition-all ${
-            enabled ? "left-8" : "left-1"
+          className={`absolute top-1 left-1 h-7 w-7 rounded-full bg-white shadow-md transition-transform ${
+            enabled ? "translate-x-7" : "translate-x-0"
           }`}
         />
       </button>

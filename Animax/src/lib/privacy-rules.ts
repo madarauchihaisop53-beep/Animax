@@ -167,7 +167,6 @@ export const TRACKER_DOMAINS: readonly string[] = [
   // --- Email / pixel / fingerprinting infrastructure ---
   "omappapi.com",
   "ml314.com",
-  "rlcdn.com",
   "tapad.com",
   "bombora.com",
   "dstillery.com",
@@ -204,7 +203,8 @@ export function isTrackerHost(host: string): boolean {
 export const ALWAYS_ALLOWED_HOSTS: readonly string[] = [
   "themoviedb.org",
   "tmdb.org",
-  "nxsha.space",
+  "megaplay.buzz",
+  "anikotoapi.site",
   "vercel.app",
   "vercel-dns.com",
   "github.com",

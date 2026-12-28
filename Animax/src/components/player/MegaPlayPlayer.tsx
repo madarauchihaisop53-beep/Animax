@@ -62,7 +62,9 @@ export function MegaPlayPlayer({
   // Stable listener: handlers live in a ref so playback ticks and parent
   // re-renders never re-subscribe the message channel.
   const handlersRef = useRef({ onProgress, onComplete, onError });
-  handlersRef.current = { onProgress, onComplete, onError };
+  useEffect(() => {
+    handlersRef.current = { onProgress, onComplete, onError };
+  });
 
   // Re-arm the surface whenever the stream changes.
   //
@@ -73,11 +75,18 @@ export function MegaPlayPlayer({
   // non-blocking toast that dismisses itself the moment playback ticks arrive.
   const loadedRef = useRef(false);
   const sawTimeRef = useRef(false);
+  const failedRef = useRef(false);
+  const erroredRef = useRef(false);
   // Rebuffering detector: position frozen while ticks keep arriving.
   const stuckSinceRef = useRef<number | null>(null);
   const lastPosRef = useRef(0);
   const [slowHint, setSlowHint] = useState(false);
   const hintDismissedRef = useRef(false);
+  useEffect(() => {
+    failedRef.current = failed;
+    erroredRef.current = errored;
+  }, [failed, errored]);
+
   useEffect(() => {
     setLoaded(false);
     setFailed(false);
@@ -96,6 +105,10 @@ export function MegaPlayPlayer({
     setErrored(false);
     loadedRef.current = false;
     sawTimeRef.current = false;
+    stuckSinceRef.current = null;
+    lastPosRef.current = 0;
+    setSlowHint(false);
+    hintDismissedRef.current = false;
     setAttempt((a) => a + 1);
   }, []);
 
@@ -126,6 +139,9 @@ export function MegaPlayPlayer({
             stuckSinceRef.current = null;
             setSlowHint(false);
           }
+        } else {
+          stuckSinceRef.current = null;
+          setSlowHint(false);
         }
         lastPosRef.current = ev.time;
         h.onProgress?.({ currentTime: ev.time, duration: ev.duration, percent: ev.percent });
@@ -139,6 +155,8 @@ export function MegaPlayPlayer({
           percent: duration > 0 ? Math.min(100, (ev.currentTime / duration) * 100) : 0,
         });
       } else if (ev.kind === "complete") {
+        stuckSinceRef.current = null;
+        setSlowHint(false);
         h.onComplete?.();
       } else if (ev.kind === "error") {
         if (!loadedRef.current) {
@@ -157,18 +175,13 @@ export function MegaPlayPlayer({
   }, []);
 
   // Network recovery: when connectivity returns after a failure, retry once.
-  const erroredRef = useRef(false);
-  erroredRef.current = errored;
   useEffect(() => {
     const onOnline = () => {
-      setFailed((f) => {
-        if (f || erroredRef.current) retry();
-        return f;
-      });
+      if (failedRef.current || erroredRef.current) retry();
     };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
-  }, []);
+  }, [retry]);
 
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-[0_24px_80px_rgba(0,0,0,0.6)] ring-1 ring-white/10">

@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const show = await getTvDetails(id);
     return {
-      title: `${show.name} — Animax`,
+      title: show.name,
       description: show.overview || `Watch ${show.name} on Animax.`,
     };
   } catch (err) {
@@ -57,14 +57,14 @@ export default async function SeriesDetailsPage({ params }: Props) {
 
   return (
     <>
-    <StreamWarmer tv={show.id} season={1} episode={1} title={show.name} originalTitle={show.original_name} year={show.first_air_date ? show.first_air_date.slice(0, 4) : null} />
+    <StreamWarmer tv={show.id} season={defaultSeason} episode={1} title={show.name} originalTitle={show.original_name} year={show.first_air_date ? show.first_air_date.slice(0, 4) : null} />
     <div className="pb-14">
       <section className="relative">
         {/* Backdrop band behind the hero — fixed height so short content never
             leaves a stretched black gap */}
         <div className="absolute inset-x-0 top-0 h-[44vh] min-h-[300px] overflow-hidden">
           {backdrop && (
-            <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover object-top" />
+            <Image src={backdrop} alt="" fill priority fetchPriority="high" sizes="100vw" className="object-cover object-top" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/25" />
           <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/75 to-ink/10" />
@@ -73,7 +73,13 @@ export default async function SeriesDetailsPage({ params }: Props) {
         <div className="relative mx-auto flex w-full max-w-[1800px] flex-col gap-8 px-4 pt-10 pb-2 sm:px-6 lg:flex-row lg:gap-10 lg:px-10">
           <div className="relative mx-auto aspect-[2/3] w-52 shrink-0 overflow-hidden rounded-2xl ring-1 ring-white/12 shadow-2xl shadow-black/60 sm:w-64 lg:mx-0 lg:w-72">
             {poster ? (
-              <Image src={poster} alt={show.name} fill priority sizes="288px" className="object-cover" />
+              <Image
+                src={poster}
+                alt={show.name}
+                fill
+                sizes="(max-width: 639px) 208px, (max-width: 1023px) 256px, 288px"
+                className="object-cover"
+              />
             ) : (
               <div className="flex h-full items-center justify-center text-5xl text-faint">🎞️</div>
             )}

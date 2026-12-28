@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   try {
     const movie = await getMovieDetails(id);
-    return { title: `${movie.title} — Animax` };
+    return { title: movie.title };
   } catch (err) {
     if (err instanceof TmdbError && err.status === 404) notFound();
     return { title: "Watch" };

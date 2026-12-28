@@ -73,6 +73,11 @@ export function WatchShell(props: WatchShellProps) {
   const season = media.season ?? 1;
   const episode = media.episode;
 
+  useEffect(() => {
+    lastNavRef.current = null;
+    setDrawer(null);
+  }, [media.id, media.mediaType, season, episode]);
+
   const priorProgress: ProgressEntry | null = useProgressFor(
     isTv
       ? { id: media.id, mediaType: "tv", season, episode: episode! }
@@ -205,7 +210,7 @@ export function WatchShell(props: WatchShellProps) {
       </div>
 
       {/* Player */}
-      <div ref={playerRef} className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
+      <div ref={playerRef} className={stream ? "w-full" : "relative aspect-video w-full overflow-hidden rounded-2xl bg-black ring-1 ring-white/10"}>
         {stream ? (
           <MegaPlayPlayer
             embedId={stream.embedId}
@@ -228,7 +233,7 @@ export function WatchShell(props: WatchShellProps) {
             <button
               data-tv-focus
               onClick={() => router.refresh()}
-              className="app-button btn-primary px-5 py-2.5 text-sm font-semibold"
+              className="app-button btn-gradient px-5 py-2.5 text-sm font-semibold"
             >
               Try again
             </button>

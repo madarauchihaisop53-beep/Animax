@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { animate, createTimeline, stagger } from "@/lib/anim/engine";
+import { createTimeline, stagger } from "@/lib/anim/engine";
 import { EASE } from "@/lib/anim/easings";
 import { useAnimeScope } from "@/components/anim";
 import { PosterCard, PosterCardItem } from "./PosterCard";

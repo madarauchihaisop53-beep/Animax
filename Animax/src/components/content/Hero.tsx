@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef } from "react";
 import { imageUrl } from "@/lib/images";
+import { titleOf, yearOf, mediaTypeOf } from "@/lib/map";
 import type { TmdbListResult } from "@/lib/tmdb";
 import { heroTimeline } from "@/lib/anim/timelines";
 import { useAnimeScope } from "@/components/anim";
@@ -16,25 +17,14 @@ const HERO_TAGLINES = [
   "Cinematic experience",
 ];
 
-function mediaTypeOf(item: TmdbListResult) {
-  return (item.media_type as "tv" | "movie") ?? (item.first_air_date ? "tv" : "movie");
-}
-
-function titleOf(item: TmdbListResult) {
-  return item.title || item.name || "Untitled";
-}
-
-function yearOf(item: TmdbListResult) {
-  return (item.release_date || item.first_air_date || "").slice(0, 4);
-}
-
 function overviewOf(item: TmdbListResult) {
   return item.overview || "Synopsis coming soon.";
 }
 
-export function Hero({ item, genres = [] }: { item: TmdbListResult; genres?: string[] }) {
-  const mediaType = mediaTypeOf(item);
+export function Hero({ item }: { item: TmdbListResult }) {
+  const mediaType = mediaTypeOf(item) ?? (item.first_air_date ? "tv" : "movie");
   const title = titleOf(item);
+  const year = yearOf(item);
   const isMovie = mediaType === "movie";
   const tagline = HERO_TAGLINES[Math.abs((item.id ?? 0) + (item.vote_count ?? 0)) % HERO_TAGLINES.length];
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -52,7 +42,6 @@ export function Hero({ item, genres = [] }: { item: TmdbListResult; genres?: str
   return (
     <section
       ref={sectionRef}
-      data-tv-focus
       className="relative isolate overflow-hidden"
       style={{ minHeight: "clamp(560px, 82vh, 860px)" }}
     >
@@ -68,10 +57,11 @@ export function Hero({ item, genres = [] }: { item: TmdbListResult; genres?: str
       <div className="absolute inset-0 -z-10">
         <Image
           data-hero-art
-          src={imageUrl(item.backdrop_path, "original") || "/placeholder-backdrop.svg"}
+          src={imageUrl(item.backdrop_path, "w1280") || "/placeholder-backdrop.svg"}
           alt=""
           fill
           priority
+          fetchPriority="high"
           sizes="100vw"
           className="object-cover object-top opacity-60"
         />
@@ -84,12 +74,12 @@ export function Hero({ item, genres = [] }: { item: TmdbListResult; genres?: str
         <div className="max-w-[880px]">
           <div data-hero-chips className="flex flex-wrap items-center gap-2.5">
             <span className="badge-star badge">
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                 <path d="M12 2.5l2.9 6.2 6.6.9-4.8 4.7 1.2 6.7L12 17.6l-5.9 3.4 1.2-6.7L2.5 9.6l6.6-.9z" />
               </svg>
               {item.vote_average ? item.vote_average.toFixed(1) : "New"}
             </span>
-            {yearOf(item) && <span className="badge">{yearOf(item)}</span>}
+            {year && <span className="badge">{year}</span>}
             <span className="badge">{isMovie ? "ANIME MOVIE" : "TV SERIES"}</span>
             <span className="badge border-line bg-gradient-to-r from-accent/25 to-accent-2/20 text-white">{tagline}</span>
           </div>

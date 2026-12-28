@@ -17,7 +17,7 @@ export function watchHref(e: { id: number; mediaType: "tv" | "movie"; season?: n
 }
 
 function ProgressCard({ entry }: { entry: ProgressEntry }) {
-  const art = imageUrl(entry.posterPath, "w342") ?? imageUrl(entry.backdropPath, "w780");
+  const art = imageUrl(entry.backdropPath, "w780") ?? imageUrl(entry.posterPath, "w342");
   const label =
     entry.mediaType === "tv" && entry.episode != null
       ? episodeLabel(entry.season ?? 1, entry.episode)
@@ -27,7 +27,7 @@ function ProgressCard({ entry }: { entry: ProgressEntry }) {
       <div className="glass overflow-hidden rounded-2xl transition-colors hover:bg-white/10">
         <div className="relative aspect-video w-full overflow-hidden bg-black/40">
           {art ? (
-            <Image src={art} alt="" fill sizes="280px" className="object-cover" />
+            <Image src={art} alt="" fill sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw" loading="lazy" className="object-cover" />
           ) : (
             <div className="flex h-full items-center justify-center text-3xl">🎞️</div>
           )}
@@ -42,7 +42,7 @@ function ProgressCard({ entry }: { entry: ProgressEntry }) {
             {entry.episodeTitle ? ` · ${entry.episodeTitle}` : ""} · {formatClock(entry.currentTime)} in
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <span className="rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-white">
+            <span className="rounded-lg bg-accent px-3 py-1.5 text-xs font-bold text-[#1a1206]">
               {entry.ended ? "Watch again" : "Play"}
             </span>
             <span className="text-xs text-muted">{Math.round(entry.percent)}% watched</span>

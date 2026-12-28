@@ -7,8 +7,10 @@
  */
 
 import "server-only";
+import { cache } from "react";
 
 export const TMDB_API_BASE = "https://api.themoviedb.org/3";
+const TMDB_TIMEOUT_MS = 10_000;
 
 export type MediaType = "movie" | "tv";
 
@@ -128,9 +130,23 @@ export class TmdbError extends Error {
 
 type Params = Record<string, string | number | boolean | undefined | null>;
 
+function assertPositiveInt(raw: number | string, label: string): string {
+  const s = String(raw).trim();
+  if (!/^\d+$/.test(s) || Number(s) <= 0) {
+    throw new TmdbError(`Invalid ${label}.`, 404);
+  }
+  return s;
+}
+
+function assertNonNegativeInt(raw: number, label: string): number {
+  if (!Number.isInteger(raw) || raw < 0) {
+    throw new TmdbError(`Invalid ${label}.`, 404);
+  }
+  return raw;
+}
+
 function authHeaders(): HeadersInit {
   const token = process.env.TMDB_READ_ACCESS_TOKEN;
-  const key = process.env.TMDB_API_KEY;
   if (token) return { Authorization: `Bearer ${token}` };
   return {};
 }
@@ -160,9 +176,14 @@ export async function tmdbFetch<T>(
     res = await fetch(url, {
       headers: { Accept: "application/json", ...authHeaders() },
       next: { revalidate: revalidateSeconds },
+      signal: AbortSignal.timeout(TMDB_TIMEOUT_MS),
     });
   } catch (err) {
-    throw new TmdbError(`TMDb network error: ${(err as Error).message}`, 502);
+    const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+    throw new TmdbError(
+      isTimeout ? "TMDb request timed out." : "TMDb network error.",
+      isTimeout ? 504 : 502,
+    );
   }
 
   if (res.status === 429) {
@@ -213,12 +234,44 @@ export const discoverTv = (p: DiscoverParams = {}) =>
     ...(p.year ? { first_air_date_year: p.year } : {}),
   }, 600);
 
-/** Anime = Animation genre (16) with Japanese original language — real TMDb discover. */
-export const getAnimeSeries = (page = 1, sortBy = "popularity.desc", voteCountGte?: number) =>
-  discoverTv({ genres: "16", language: "ja", sortBy, page, voteCountGte });
+function combineAnimeGenres(extra?: string): string {
+  if (!extra) return "16";
+  const ids = new Set(["16"]);
+  for (const part of extra.split(",")) {
+    const trimmed = part.trim();
+    if (/^\d+$/.test(trimmed)) ids.add(trimmed);
+  }
+  return [...ids].join(",");
+}
 
-export const getAnimeMovies = (page = 1, sortBy = "popularity.desc") =>
-  discoverMovies({ genres: "16", language: "ja", sortBy, page });
+/** Anime = Animation genre (16) with Japanese original language — real TMDb discover. */
+export const getAnimeSeries = (
+  page = 1,
+  sortBy = "popularity.desc",
+  voteCountGte?: number,
+  extra?: { genres?: string; year?: string },
+) =>
+  discoverTv({
+    genres: combineAnimeGenres(extra?.genres),
+    language: "ja",
+    sortBy,
+    page,
+    voteCountGte,
+    year: extra?.year && /^\d{4}$/.test(extra.year) ? extra.year : undefined,
+  });
+
+export const getAnimeMovies = (
+  page = 1,
+  sortBy = "popularity.desc",
+  extra?: { genres?: string; year?: string },
+) =>
+  discoverMovies({
+    genres: combineAnimeGenres(extra?.genres),
+    language: "ja",
+    sortBy,
+    page,
+    year: extra?.year && /^\d{4}$/.test(extra.year) ? extra.year : undefined,
+  });
 
 export const searchMulti = (query: string, page = 1) =>
   tmdbFetch<TmdbPaged<TmdbListResult>>("/search/multi", { query, page, include_adult: false }, 300);
@@ -229,20 +282,27 @@ export const searchTv = (query: string, page = 1) =>
 export const searchMovies = (query: string, page = 1) =>
   tmdbFetch<TmdbPaged<TmdbListResult>>("/search/movie", { query, page, include_adult: false }, 300);
 
-export const getMovieDetails = (id: number | string) =>
-  tmdbFetch<TmdbMovieDetails>(`/movie/${id}`);
+export const getMovieDetails = cache((id: number | string) =>
+  tmdbFetch<TmdbMovieDetails>(`/movie/${assertPositiveInt(id, "movie id")}`),
+);
 
 export const getSimilarMovies = (id: number | string) =>
-  tmdbFetch<TmdbPaged<TmdbListResult>>(`/movie/${id}/similar`);
+  tmdbFetch<TmdbPaged<TmdbListResult>>(`/movie/${assertPositiveInt(id, "movie id")}/similar`);
 
-export const getTvDetails = (id: number | string) =>
-  tmdbFetch<TmdbTvDetails>(`/tv/${id}`);
+export const getTvDetails = cache((id: number | string) =>
+  tmdbFetch<TmdbTvDetails>(`/tv/${assertPositiveInt(id, "series id")}`),
+);
 
 export const getSimilarTv = (id: number | string) =>
-  tmdbFetch<TmdbPaged<TmdbListResult>>(`/tv/${id}/similar`);
+  tmdbFetch<TmdbPaged<TmdbListResult>>(`/tv/${assertPositiveInt(id, "series id")}/similar`);
 
-export const getTvSeason = (id: number | string, season: number) =>
-  tmdbFetch<TmdbSeasonDetails>(`/tv/${id}/season/${season}`, {}, 1800);
+export const getTvSeason = cache((id: number | string, season: number) =>
+  tmdbFetch<TmdbSeasonDetails>(
+    `/tv/${assertPositiveInt(id, "series id")}/season/${assertNonNegativeInt(season, "season")}`,
+    {},
+    1800,
+  ),
+);
 
 export const getTvGenres = () =>
   tmdbFetch<{ genres: TmdbGenre[] }>("/genre/tv/list", {}, 86400);

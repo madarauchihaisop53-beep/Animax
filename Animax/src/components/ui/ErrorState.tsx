@@ -35,7 +35,7 @@ function Button({ onClick, children }: { onClick: () => void; children: React.Re
     <button
       data-tv-focus
       onClick={onClick}
-      className="rounded-xl bg-accent px-6 py-3 font-bold text-white hover:brightness-110"
+      className="rounded-xl bg-accent px-6 py-3 font-bold text-[#1a1206] hover:brightness-110"
     >
       {children}
     </button>

@@ -14,7 +14,7 @@
 
 import "server-only";
 
-export const ANIKOTO_BASE = "https://anikotoapi.site";
+export const ANIKOTO_BASE = process.env.ANIKOTO_API_BASE || "https://anikotoapi.site";
 
 export interface AnikotoTerms {
   genre?: string[];
@@ -100,6 +100,7 @@ async function anikotoGet<T>(path: string): Promise<T> {
   const res = await fetch(`${ANIKOTO_BASE}${path}`, {
     headers: { Accept: "application/json" },
     next: { revalidate: 300 },
+    signal: AbortSignal.timeout(8_000),
   });
   if (res.status === 429) {
     throw new AnikotoError("Too many requests to the catalog. Please wait a moment.", 429, "rate_limited");

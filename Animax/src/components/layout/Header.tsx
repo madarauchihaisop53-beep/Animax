@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { useWatchlist, useContinueWatching, useRecentlyWatched } from "@/hooks/useLibrary";
 import { slideIndicator } from "@/lib/anim/micro";
 import { canAnimate } from "@/lib/anim/motion";
-import { useAnimeScope, usePressZone } from "@/components/anim";
+import { usePressZone } from "@/components/anim";
 
 const NAV = [
   { href: "/", label: "Home", icon: IconHome },
@@ -21,60 +21,71 @@ function isActive(pathname: string, href: string) {
 }
 
 export function SiteHeader() {
-  return (
-    <Suspense fallback={null}>
-      <HeaderInner />
-    </Suspense>
-  );
-}
-
-function HeaderInner() {
   const pathname = usePathname();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
-  const [progress, setProgress] = useState(0);
   const navRef = useRef<HTMLElement | null>(null);
   const indRef = useRef<HTMLSpanElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
+  const progressRef = useRef<HTMLDivElement | null>(null);
 
   // Press-spring on every header control (nav pills, buttons).
   usePressZone(barRef);
 
   // Keep the sliding indicator glued to the active pill (anime-scheduled).
   useEffect(() => {
-    const nav = navRef.current;
-    const ind = indRef.current;
-    if (!nav || !ind) return;
-    const active = nav.querySelector<HTMLElement>(".pill-nav-active");
-    if (!active) {
-      ind.style.opacity = "0";
-      return;
-    }
-    if (!canAnimate()) {
-      const base = nav.getBoundingClientRect();
-      const t = active.getBoundingClientRect();
-      ind.style.transform = `translateX(${t.left - base.left}px)`;
-      ind.style.width = `${t.width}px`;
-      ind.style.opacity = "1";
-      return;
-    }
-    slideIndicator(ind, active, nav);
+    const sync = (animateMove: boolean) => {
+      const nav = navRef.current;
+      const ind = indRef.current;
+      if (!nav || !ind) return;
+      const active = nav.querySelector<HTMLElement>(".pill-nav-active");
+      if (!active || active.offsetWidth === 0) {
+        ind.style.opacity = "0";
+        return;
+      }
+      if (!animateMove || !canAnimate()) {
+        const base = nav.getBoundingClientRect();
+        const t = active.getBoundingClientRect();
+        ind.style.transform = `translateX(${t.left - base.left}px)`;
+        ind.style.width = `${t.width}px`;
+        ind.style.opacity = "1";
+        return;
+      }
+      slideIndicator(ind, active, nav);
+    };
+    sync(true);
+    const onResize = () => sync(false);
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => window.removeEventListener("resize", onResize);
   }, [pathname]);
 
   const watchlist = useWatchlist();
   const cw = useContinueWatching();
   const history = useRecentlyWatched();
 
+  // Direct DOM transform via rAF avoids re-rendering the entire header on every scroll event.
   useEffect(() => {
-    const onScroll = () => {
+    let rafId = 0;
+    const update = () => {
+      rafId = 0;
+      const el = progressRef.current;
+      if (!el) return;
       const h = document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(h > 0 ? Math.min(1, window.scrollY / h) : 0);
+      const p = h > 0 ? Math.min(1, Math.max(0, window.scrollY / h)) : 0;
+      el.style.transform = `scaleX(${Math.max(0.02, p)})`;
     };
-    onScroll();
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(update);
+    };
+    update();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [pathname]);
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -86,8 +97,10 @@ function HeaderInner() {
   return (
     <>
       <div
+        ref={progressRef}
         className="scroll-progress"
-        style={{ transform: `scaleX(${Math.max(0.02, progress)})` }}
+        style={{ transform: "scaleX(0.02)" }}
+        aria-hidden
       />
       <header className="glass-strong sticky top-0 z-50 border-x-0 border-t-0">
         <div ref={barRef} className="mx-auto flex h-16 w-full max-w-[1800px] items-center gap-2 px-4 sm:px-6 lg:h-[72px] lg:gap-3 lg:px-10">
@@ -97,17 +110,17 @@ function HeaderInner() {
             aria-label="Animax home"
           >
             <span className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-azure-deep via-azure to-azure-soft shadow-[0_8px_24px_-8px_rgba(59,130,246,0.7)]">
-              <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
+              <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden>
                 <path d="M4 19 L12 4 L20 19" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
                 <path d="M7.2 14 H16.8" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
               </svg>
             </span>
-            <span className="display-title text-gradient hidden text-[1.65rem] leading-none tracking-[0.06em] sm:inline text-grad-blue">
+            <span className="display-title hidden text-[1.65rem] leading-none tracking-[0.06em] sm:inline text-grad-blue">
               ANIMAX
             </span>
           </Link>
 
-          <nav ref={navRef} className="relative ml-2 hidden items-center gap-1 lg:flex">
+          <nav ref={navRef} aria-label="Primary" className="relative ml-2 hidden items-center gap-1 lg:flex">
             <span ref={indRef} className="nav-indicator" aria-hidden />
             {NAV.map(({ href, label, icon: Icon }) => (
               <Link
@@ -123,7 +136,7 @@ function HeaderInner() {
 
           <form
             onSubmit={submitSearch}
-            className="ml-auto hidden w-full max-w-[300px] items-center md:flex"
+            className="ml-auto hidden w-full min-w-[190px] max-w-[300px] items-center md:flex"
             role="search"
           >
             <div className="relative w-full">
@@ -133,9 +146,9 @@ function HeaderInner() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search anime, movies…"
                 aria-label="Search"
-                className="app-input h-10 w-full rounded-full pl-10 pr-20 text-sm"
+                className="app-input h-10 w-full rounded-full pl-10 pr-4 text-sm 2xl:pr-16"
               />
-              <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-line bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-faint lg:block">
+              <kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-line bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-faint 2xl:block">
                 ENTER
               </kbd>
             </div>
@@ -152,36 +165,39 @@ function HeaderInner() {
 
             <Link
               href="/watchlist"
+              aria-label={watchlist.length > 0 ? `My List (${watchlist.length})` : "My List"}
               className={`pill-nav relative flex items-center gap-2 ${isActive(pathname, "/watchlist") ? "pill-nav-active" : ""}`}
             >
               <IconBookmark className="h-[18px] w-[18px]" />
               <span className="hidden xl:inline">My List</span>
               {watchlist.length > 0 && (
-                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(239,123,47,0.6)]">
+                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-[#1a1206] shadow-[0_4px_12px_-2px_rgba(239,123,47,0.6)]">
                   {watchlist.length}
                 </span>
               )}
             </Link>
             <Link
               href="/continue-watching"
+              aria-label={cw.length > 0 ? `Continue Watching (${cw.length})` : "Continue Watching"}
               className={`pill-nav relative hidden items-center gap-2 lg:flex ${isActive(pathname, "/continue-watching") ? "pill-nav-active" : ""}`}
             >
               <IconPlayCircle className="h-[18px] w-[18px]" />
               <span className="hidden xl:inline">Continue</span>
               {cw.length > 0 && (
-                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(239,123,47,0.6)]">
+                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-[#1a1206] shadow-[0_4px_12px_-2px_rgba(239,123,47,0.6)]">
                   {cw.length}
                 </span>
               )}
             </Link>
             <Link
               href="/recently-watched"
+              aria-label={history.length > 0 ? `Watch History (${history.length})` : "Watch History"}
               className={`pill-nav relative hidden items-center gap-2 lg:flex ${isActive(pathname, "/recently-watched") ? "pill-nav-active" : ""}`}
             >
               <IconClock className="h-[18px] w-[18px]" />
               <span className="hidden xl:inline">History</span>
               {history.length > 0 && (
-                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-white shadow-[0_4px_12px_-2px_rgba(239,123,47,0.6)]">
+                <span className="rounded-full bg-gradient-to-r from-accent to-accent-2 px-1.5 text-[11px] font-bold leading-[18px] text-[#1a1206] shadow-[0_4px_12px_-2px_rgba(239,123,47,0.6)]">
                   {history.length}
                 </span>
               )}

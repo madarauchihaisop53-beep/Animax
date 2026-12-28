@@ -22,7 +22,9 @@ export function useAnimeScope(
   deps: DependencyList = [],
 ): void {
   const setupRef = useRef(setup);
-  setupRef.current = setup;
+  useEffect(() => {
+    setupRef.current = setup;
+  });
 
   useEffect(() => {
     if (!canAnimate()) return;

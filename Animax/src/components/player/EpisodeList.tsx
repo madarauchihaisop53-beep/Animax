@@ -7,19 +7,22 @@
  */
 
 import Image from "next/image";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { apiGet } from "@/lib/client-api";
 import type { TmdbSeasonDetails, TmdbSeasonSummary } from "@/lib/tmdb";
 import { imageUrl } from "@/lib/images";
 import {
   LIBRARY_CHANGED_EVENT,
+  allProgress,
   getRawProgress,
-  getProgress,
   progressKey,
+  type ProgressMap,
 } from "@/lib/storage";
 import { episodeLabel, formatClock, formatRating } from "@/lib/format";
 import { Select } from "@/components/ui/Select";
 import { Spinner } from "@/components/ui/Spinner";
+
+const EMPTY_PROGRESS: ProgressMap = {};
 
 function subscribe(onStoreChange: () => void): () => void {
   window.addEventListener(LIBRARY_CHANGED_EVENT, onStoreChange);
@@ -47,37 +50,47 @@ export function EpisodeList({
   onPlay: (season: number, episode: number) => void;
 }) {
   const raw = useSyncExternalStore(subscribe, getRawProgress, () => "");
-  const playableSeasons = seasons.filter((s) => s.episode_count > 0 && s.season_number > 0);
+  const progressMap = useMemo(() => (raw ? allProgress() : EMPTY_PROGRESS), [raw]);
+  const playableSeasons = useMemo(
+    () => seasons.filter((s) => s.episode_count > 0 && s.season_number > 0),
+    [seasons],
+  );
   const [season, setSeason] = useState(currentSeason);
   const [data, setData] = useState<TmdbSeasonDetails | null>(seasonData ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setSeason(currentSeason);
+  }, [currentSeason, tvId]);
+
+  useEffect(() => {
     if (season === currentSeason && seasonData) {
       setData(seasonData);
+      setLoading(false);
+      setError(null);
       return;
     }
-    let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
-    apiGet<TmdbSeasonDetails>(`tv/${tvId}/season/${season}`)
+    apiGet<TmdbSeasonDetails>(`tv/${tvId}/season/${season}`, {}, controller.signal)
       .then((d) => {
-        if (!cancelled) setData(d);
+        if (!controller.signal.aborted) setData(d);
       })
       .catch((e: Error) => {
-        if (!cancelled) setError(e.message || "Could not load episodes.");
+        if (!controller.signal.aborted) setError(e.message || "Could not load episodes.");
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [tvId, season, currentSeason, seasonData]);
 
   return (
-    <div className="flex flex-col gap-4 pb-8" key={raw}>
+    <div className="flex flex-col gap-4 pb-8">
       {playableSeasons.length > 1 && (
         <Select
           label="Season"
@@ -97,9 +110,8 @@ export function EpisodeList({
         <ul className="flex flex-col gap-2">
           {data.episodes.map((ep) => {
             const active = ep.season_number === currentSeason && ep.episode_number === currentEpisode;
-            const progress = getProgress(
-              progressKey({ id: tvId, mediaType: "tv", season: ep.season_number, episode: ep.episode_number }),
-            );
+            const pKey = progressKey({ id: tvId, mediaType: "tv", season: ep.season_number, episode: ep.episode_number });
+            const progress = Object.hasOwn(progressMap, pKey) ? progressMap[pKey] : null;
             const pct = progress && !progress.ended ? Math.round(progress.percent) : progress?.ended ? 100 : 0;
             return (
               <li key={ep.id}>
@@ -158,7 +170,7 @@ export function EpisodeList({
                   <div className="flex items-center">
                     <span
                       className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                        active ? "bg-accent text-white" : "bg-white/10 text-white"
+                        active ? "bg-accent text-[#1a1206]" : "bg-white/10 text-white"
                       }`}
                       aria-hidden
                     >

@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id, season, episode } = await params;
   try {
     const show = await getTvDetails(id);
-    return { title: `${show.name} · ${episodeLabel(Number(season), Number(episode))} — Animax` };
+    return { title: `${show.name} · ${episodeLabel(Number(season), Number(episode))}` };
   } catch (err) {
     if (err instanceof TmdbError && err.status === 404) notFound();
     return { title: "Watch" };
@@ -27,7 +27,14 @@ export default async function WatchTvEpisodePage({ params }: Props) {
   const { id, season: seasonStr, episode: episodeStr } = await params;
   const seasonNumber = Number(seasonStr);
   const episodeNumber = Number(episodeStr);
-  if (!Number.isFinite(seasonNumber) || !Number.isFinite(episodeNumber)) notFound();
+  if (
+    !Number.isInteger(seasonNumber) ||
+    seasonNumber < 0 ||
+    !Number.isInteger(episodeNumber) ||
+    episodeNumber < 1
+  ) {
+    notFound();
+  }
 
   let show;
   try {
@@ -37,16 +44,17 @@ export default async function WatchTvEpisodePage({ params }: Props) {
     throw err;
   }
 
-  const seasonData = await getTvSeason(show.id, seasonNumber).catch(() => null);
+  const [seasonData, stream] = await Promise.all([
+    getTvSeason(show.id, seasonNumber).catch(() => null),
+    resolveTvEpisode({
+      showTitle: show.name,
+      originalTitle: show.original_name,
+      showYear: show.first_air_date ? show.first_air_date.slice(0, 4) : null,
+      seasonNumber,
+      episodeNumber,
+    }).catch(() => null),
+  ]);
   const ep = seasonData?.episodes.find((e) => e.episode_number === episodeNumber) ?? null;
-
-  const stream = await resolveTvEpisode({
-    showTitle: show.name,
-    originalTitle: show.original_name,
-    showYear: show.first_air_date ? show.first_air_date.slice(0, 4) : null,
-    seasonNumber,
-    episodeNumber,
-  }).catch(() => null);
 
   const nextEp = seasonData?.episodes.find((e) => e.episode_number === episodeNumber + 1) ?? null;
 

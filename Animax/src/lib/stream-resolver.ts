@@ -1,3 +1,4 @@
+import "server-only";
 import { unstable_cache } from "next/cache";
 /**
  * Stream resolver: TMDb episode → MegaPlay embed.
@@ -9,9 +10,7 @@ import { unstable_cache } from "next/cache";
  * cached hard (results change rarely).
  */
 
-import "server-only";
-
-import { getSeries, type AnikotoEpisode, type AnikotoRow } from "./anikoto";
+import { ANIKOTO_BASE, getSeries, type AnikotoEpisode, type AnikotoRow } from "./anikoto";
 import { parseSeason, sameFamily } from "./seasons";
 import seedRows from "./anikoto-seed.json";
 
@@ -48,48 +47,61 @@ interface Match {
 const PAGE_SIZE = 24;
 const MAX_SCAN_PAGES = 80; // 1,920 rows — covers the long tail with caching
 const CONCURRENCY = 6;
+const FETCH_TIMEOUT_MS = 8_000;
 
-/** page index → rows (module-level; per-instance, 24h semantics via timestamps) */
-const pageCache = new Map<number, { at: number; rows: AnikotoRow[] }>();
+/** page index → pre-parsed bundles (module-level; per-instance, 24h semantics via timestamps) */
+const pageCache = new Map<number, { at: number; bundles: RowBundle[] }>();
 const seriesCache = new Map<string, { at: number; data: Awaited<ReturnType<typeof getSeries>> }>();
 const resolveCache = new Map<string, { at: number; value: ResolvedStream | null }>();
 /** Failed resolves ("not found") self-heal quickly instead of sticking for the full TTL. */
 const NEGATIVE_TTL = 5 * 60 * 1000;
 const PAGE_TTL = 24 * 3600 * 1000;
 const MAX_CACHED_PAGES = 200;
+const MAX_CACHED_SERIES = 200;
+const MAX_CACHED_RESOLVES = 500;
 
-function alive(entry: { at: number }): boolean {
-  return Date.now() - entry.at < PAGE_TTL;
+function alive(entry: { at: number }, ttl = PAGE_TTL): boolean {
+  return Date.now() - entry.at < ttl;
 }
 
-async function loadPage(page: number): Promise<AnikotoRow[]> {
+function setBounded<K, V>(map: Map<K, V>, key: K, value: V, maxSize: number): void {
+  if (map.has(key)) map.delete(key);
+  while (map.size >= maxSize) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
+  }
+  map.set(key, value);
+}
+
+async function loadPage(page: number): Promise<RowBundle[]> {
   const hit = pageCache.get(page);
-  if (hit && alive(hit)) return hit.rows;
-  const base = process.env.ANIKOTO_API_BASE || "https://anikotoapi.site";
-  const res = await fetch(`${base}/recent-anime?page=${page}&per_page=${PAGE_SIZE}`, {
+  if (hit && alive(hit)) return hit.bundles;
+  const res = await fetch(`${ANIKOTO_BASE}/recent-anime?page=${page}&per_page=${PAGE_SIZE}`, {
     next: { revalidate: 3600 },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`anikoto page ${page}: HTTP ${res.status}`);
   const body = (await res.json()) as { ok?: boolean; data?: AnikotoRow[] };
   const rows = body.ok === false ? [] : (body.data ?? []);
+  const bundles = rows.map((row) => ({
+    row,
+    season: parseSeason(row.title, row.alternative),
+  }));
   // Cache only real catalog rows. An empty/failed page (rate limit, ok:false) must NOT
   // be cached — a poisoned empty entry makes live episodes look "missing" for PAGE_TTL.
-  if (rows.length > 0) {
-    if (pageCache.size >= MAX_CACHED_PAGES) {
-      const oldest = [...pageCache.entries()].sort((a, b) => a[1].at - b[1].at)[0];
-      if (oldest) pageCache.delete(oldest[0]);
-    }
-    pageCache.set(page, { at: Date.now(), rows });
+  if (bundles.length > 0) {
+    setBounded(pageCache, page, { at: Date.now(), bundles }, MAX_CACHED_PAGES);
   }
-  return rows;
+  return bundles;
 }
 
 async function getSeriesCached(id: number) {
   const key = String(id);
   const hit = seriesCache.get(key);
   if (hit && alive(hit)) return hit.data;
-  const data = await getSeries(String(id));
-  seriesCache.set(key, { at: Date.now(), data });
+  const data = await getSeries(key);
+  setBounded(seriesCache, key, { at: Date.now(), data }, MAX_CACHED_SERIES);
   return data;
 }
 
@@ -139,14 +151,13 @@ async function scanForMatch(opts: {
   for (let start = 1; start <= limit; start += CONCURRENCY) {
     const batch: number[] = [];
     for (let p = start; p <= Math.min(start + CONCURRENCY - 1, limit); p++) batch.push(p);
-    const pages = await Promise.all(batch.map((p) => loadPage(p).catch(() => [] as AnikotoRow[])));
-    for (const rows of pages) {
-      for (const row of rows) {
-        const season = parseSeason(row.title, row.alternative);
-        const score = scoreRow({ row, season }, opts);
+    const pages = await Promise.all(batch.map((p) => loadPage(p).catch(() => [] as RowBundle[])));
+    for (const bundles of pages) {
+      for (const bundle of bundles) {
+        const score = scoreRow(bundle, opts);
         const current: Match | null = best;
         if (score > 0 && (!current || score > current.score)) {
-          best = { bundle: { row, season }, score };
+          best = { bundle, score };
         }
       }
     }
@@ -166,25 +177,22 @@ async function resolveTvEpisodeImpl(opts: {
   seasonNumber: number;
   episodeNumber: number;
 }): Promise<ResolvedStream | null> {
-  const cacheKey = `tv:${opts.showTitle}:${opts.seasonNumber}:${opts.episodeNumber}`;
+  const cacheKey = `tv:${opts.showTitle}:${opts.originalTitle ?? ""}:${opts.showYear ?? ""}:${opts.seasonNumber}:${opts.episodeNumber}`;
   const rcHit = resolveCache.get(cacheKey);
-  if (rcHit && (rcHit.value !== null || Date.now() - rcHit.at < NEGATIVE_TTL)) return rcHit.value;
+  if (rcHit && (rcHit.value !== null ? alive(rcHit) : alive(rcHit, NEGATIVE_TTL))) return rcHit.value;
 
   const family = parseSeason(opts.showTitle, opts.originalTitle).baseKey;
   const bundle = await scanForMatch({
     family,
     seasonNumber: opts.seasonNumber,
-    year: opts.seasonNumber > 1 ? opts.showYear : opts.showYear,
+    year: opts.showYear,
   });
 
   let result: ResolvedStream | null = null;
   if (bundle) {
     const detail = await getSeriesCached(bundle.row.id).catch(() => null);
     const episodes: AnikotoEpisode[] = detail?.data?.episodes ?? [];
-    const ep =
-      episodes.find((e) => Number(e.number) === opts.episodeNumber) ??
-      // some rows number continuously across seasons
-      (opts.seasonNumber === 1 ? episodes.find((e) => Number(e.number) === opts.episodeNumber) : undefined);
+    const ep = episodes.find((e) => Number(e.number) === opts.episodeNumber);
     if (ep?.episode_embed_id) {
       result = {
         embedId: String(ep.episode_embed_id),
@@ -194,8 +202,7 @@ async function resolveTvEpisodeImpl(opts: {
     }
   }
 
-  if (resolveCache.size > 500) resolveCache.clear();
-  resolveCache.set(cacheKey, { at: Date.now(), value: result });
+  setBounded(resolveCache, cacheKey, { at: Date.now(), value: result }, MAX_CACHED_RESOLVES);
   return result;
 }
 
@@ -205,9 +212,9 @@ async function resolveMovieStreamImpl(opts: {
   originalTitle?: string | null;
   year?: string | null;
 }): Promise<ResolvedStream | null> {
-  const cacheKey = `movie:${opts.movieTitle}:${opts.year ?? ""}`;
+  const cacheKey = `movie:${opts.movieTitle}:${opts.originalTitle ?? ""}:${opts.year ?? ""}`;
   const rcHit = resolveCache.get(cacheKey);
-  if (rcHit && (rcHit.value !== null || Date.now() - rcHit.at < NEGATIVE_TTL)) return rcHit.value;
+  if (rcHit && (rcHit.value !== null ? alive(rcHit) : alive(rcHit, NEGATIVE_TTL))) return rcHit.value;
 
   const family = parseSeason(opts.movieTitle, opts.originalTitle).baseKey;
   const bundle = await scanForMatch({ family, seasonNumber: null, year: opts.year });
@@ -226,22 +233,55 @@ async function resolveMovieStreamImpl(opts: {
     }
   }
 
-  if (resolveCache.size > 500) resolveCache.clear();
-  resolveCache.set(cacheKey, { at: Date.now(), value: result });
+  setBounded(resolveCache, cacheKey, { at: Date.now(), value: result }, MAX_CACHED_RESOLVES);
   return result;
 }
 
-
 /**
- * Persistent resolution cache. The in-memory caches above die with each
- * serverless instance; this rides Next's data cache so a cold start never
- * re-scans the Anikoto feed (which used to stall episode starts for 5-15s —
- * perceived as buffering). Negative results heal on a 6h revalidate.
+ * Persistent resolution cache. Only positive hits are stored in Next's 6h data
+ * cache so transient upstream misses self-heal via the 5m in-memory negative
+ * TTL instead of staying stuck "not found" for 6 hours.
  */
-export const resolveTvEpisode = unstable_cache(resolveTvEpisodeImpl, ["stream:tv-v1"], {
-  revalidate: 21600,
-});
+const resolveTvCached = unstable_cache(
+  async (opts: {
+    showTitle: string;
+    originalTitle?: string | null;
+    showYear?: string | null;
+    seasonNumber: number;
+    episodeNumber: number;
+  }) => {
+    const res = await resolveTvEpisodeImpl(opts);
+    if (!res) throw new Error("MISS");
+    return res;
+  },
+  ["stream:tv-v1"],
+  { revalidate: 21600 },
+);
 
-export const resolveMovieStream = unstable_cache(resolveMovieStreamImpl, ["stream:movie-v1"], {
-  revalidate: 21600,
-});
+const resolveMovieCached = unstable_cache(
+  async (opts: {
+    movieTitle: string;
+    originalTitle?: string | null;
+    year?: string | null;
+  }) => {
+    const res = await resolveMovieStreamImpl(opts);
+    if (!res) throw new Error("MISS");
+    return res;
+  },
+  ["stream:movie-v1"],
+  { revalidate: 21600 },
+);
+
+export const resolveTvEpisode = (opts: {
+  showTitle: string;
+  originalTitle?: string | null;
+  showYear?: string | null;
+  seasonNumber: number;
+  episodeNumber: number;
+}): Promise<ResolvedStream | null> => resolveTvCached(opts).catch(() => null);
+
+export const resolveMovieStream = (opts: {
+  movieTitle: string;
+  originalTitle?: string | null;
+  year?: string | null;
+}): Promise<ResolvedStream | null> => resolveMovieCached(opts).catch(() => null);

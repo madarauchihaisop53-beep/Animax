@@ -81,7 +81,12 @@ function readJson<T>(key: string, fallback: T): T {
 }
 
 function writeJson(key: string, value: unknown, opts?: { silent?: boolean }): void {
-  storage()?.setItem(key, JSON.stringify(value));
+  try {
+    storage()?.setItem(key, JSON.stringify(value));
+  } catch {
+    /* quota exceeded or private mode — never crash playback or UI */
+    return;
+  }
   if (!opts?.silent) emit();
 }
 
@@ -135,9 +140,9 @@ export function seriesKey(ref: ProgressRef): string {
   return `v2:${ref.mediaType}:${ref.id}`;
 }
 
-type ProgressMap = Record<string, ProgressEntry>;
+export type ProgressMap = Record<string, ProgressEntry>;
 
-function allProgress(): ProgressMap {
+export function allProgress(): ProgressMap {
   return readJson<ProgressMap>(KEYS.progress, {});
 }
 
@@ -158,20 +163,21 @@ export function saveProgress(entry: ProgressEntry, opts?: { silent?: boolean }):
   const map = allProgress();
   const key = progressKey(entry);
   map[key] = entry;
-  // Mid-playback ticks pass { silent: true }: persist without the global change
-  // event, so the watch UI does not re-render every few seconds while playing.
-  writeJson(KEYS.progress, map, opts);
 
   // one "active" continue-watching entry per series
   const active = readJson<Record<string, string>>(KEYS.active, {});
   const sk = seriesKey(entry);
-  if (active[sk] === key) return;
-  // don't steal the slot when a more recent entry exists and this one ended
   const prevKey = active[sk];
-  const prev = prevKey ? map[prevKey] : null;
-  if (prev && entry.ended && !prev.ended && prev.updatedAt > entry.updatedAt - 60000) return;
-  active[sk] = key;
-  writeJson(KEYS.active, active, opts);
+  const prev = prevKey && Object.hasOwn(map, prevKey) ? map[prevKey] : null;
+  const shouldUpdateActive =
+    prevKey !== key && !(prev && entry.ended && !prev.ended && prev.updatedAt > entry.updatedAt - 60000);
+
+  if (shouldUpdateActive) {
+    active[sk] = key;
+    writeJson(KEYS.active, active, { silent: true });
+  }
+  // Emit at most once (mid-playback ticks pass { silent: true }).
+  writeJson(KEYS.progress, map, opts);
 }
 
 export function clearProgress(ref: ProgressRef): void {
@@ -183,15 +189,25 @@ export function clearProgress(ref: ProgressRef): void {
 export function computeContinueWatching(): ProgressEntry[] {
   const map = allProgress();
   const active = readJson<Record<string, string>>(KEYS.active, {});
-  const out: ProgressEntry[] = [];
-  const seenSeries = new Set<string>();
+  const newestBySeries = new Map<string, { key: string; entry: ProgressEntry }>();
+
   for (const [key, entry] of Object.entries(map)) {
     const sk = seriesKey(entry);
-    if (seenSeries.has(sk)) continue;
-    const isActive = active[sk] === key || !(active[sk] in map);
-    if (!isActive) continue;
+    const activeKey = Object.hasOwn(active, sk) ? active[sk] : undefined;
+    if (activeKey && Object.hasOwn(map, activeKey)) {
+      if (activeKey !== key) continue;
+      newestBySeries.set(sk, { key, entry });
+      continue;
+    }
+    const cur = newestBySeries.get(sk);
+    if (!cur || entry.updatedAt > cur.entry.updatedAt) {
+      newestBySeries.set(sk, { key, entry });
+    }
+  }
+
+  const out: ProgressEntry[] = [];
+  for (const { entry } of newestBySeries.values()) {
     if (entry.ended || entry.percent <= 2 || entry.percent >= 95) continue;
-    seenSeries.add(sk);
     out.push(entry);
   }
   return out.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -222,7 +238,11 @@ export function getPrivacyShield(): boolean {
 }
 
 export function setPrivacyShield(enabled: boolean): void {
-  storage()?.setItem(KEYS.privacy, enabled ? "on" : "off");
+  try {
+    storage()?.setItem(KEYS.privacy, enabled ? "on" : "off");
+  } catch {
+    /* quota exceeded or private mode */
+  }
   emit();
 }
 

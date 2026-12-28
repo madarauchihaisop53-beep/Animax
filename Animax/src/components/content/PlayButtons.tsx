@@ -49,6 +49,7 @@ export function PlayButtons({
         type="button"
         onClick={toggle}
         disabled={!enabled}
+        aria-pressed={inList}
         data-tv-focus
         className={`btn-glass app-button px-7 py-4 text-base ${inList ? "border-accent/70" : ""}`}
       >

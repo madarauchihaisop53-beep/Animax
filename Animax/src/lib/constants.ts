@@ -21,7 +21,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/movies", label: "Movies", icon: "film" },
-  { href: "/anime", label: "Series", icon: "anime" },
+  { href: "/anime", label: "Series", icon: "tv" },
   { href: "/genres", label: "Genres", icon: "grid" },
 ];
 

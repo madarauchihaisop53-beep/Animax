@@ -119,8 +119,6 @@ export function useRemoteNav(enabled = true) {
         if (el && el.matches("[data-tv-focus]") && !el.matches("button, a, input, select, textarea")) {
           e.preventDefault();
           el.click();
-        } else if (e.key === " " || e.key === "Spacebar") {
-          e.preventDefault();
         }
       }
     }

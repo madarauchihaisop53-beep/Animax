@@ -168,7 +168,7 @@ export function enablePrivacyShield(): void {
     fetch: window.fetch.bind(window),
     xhrOpen: XMLHttpRequest.prototype.open,
     xhrSend: XMLHttpRequest.prototype.send,
-    beacon: navigator.sendBeacon.bind(navigator),
+    beacon: typeof navigator.sendBeacon === "function" ? navigator.sendBeacon.bind(navigator) : (null as unknown as typeof navigator.sendBeacon),
     open: window.open.bind(window),
     eventSource: window.EventSource,
   };
@@ -187,7 +187,7 @@ export function enablePrivacyShield(): void {
     if (shouldBlockRequest(raw)) {
       const host = requestHost(raw)?.host ?? raw;
       emit({ type: "tracker-blocked", host });
-      return Promise.reject(new DOMException("Blocked by CINEMA+ Privacy Shield", "AbortError"));
+      return Promise.reject(new DOMException("Blocked by Animax Privacy Shield", "AbortError"));
     }
     return (originals as Originals).fetch(input as RequestInfo, init);
   };
@@ -222,18 +222,21 @@ export function enablePrivacyShield(): void {
   };
 
   /* --- 3. sendBeacon --- */
-  navigator.sendBeacon = function patchedBeacon(url: string | URL, data?: BodyInit | null) {
-    const raw = typeof url === "string" ? url : url.href;
-    if (shouldBlockRequest(raw)) {
-      const host = requestHost(raw)?.host ?? raw;
-      emit({ type: "tracker-blocked", host });
-      return false;
-    }
-    return (originals as Originals).beacon(raw, data as BodyInit);
-  };
+  if (typeof navigator.sendBeacon === "function") {
+    navigator.sendBeacon = function patchedBeacon(url: string | URL, data?: BodyInit | null) {
+      const raw = typeof url === "string" ? url : url.href;
+      if (shouldBlockRequest(raw)) {
+        const host = requestHost(raw)?.host ?? raw;
+        emit({ type: "tracker-blocked", host });
+        return false;
+      }
+      return (originals as Originals).beacon(raw, data as BodyInit);
+    };
+  }
 
   /* --- 4. EventSource (streaming analytics beacons) --- */
   if (originals.eventSource) {
+    const OriginalES = originals.eventSource;
     const PatchedEventSource = function (
       this: unknown,
       url: string | URL,
@@ -243,12 +246,17 @@ export function enablePrivacyShield(): void {
       if (shouldBlockRequest(raw)) {
         const host = requestHost(raw)?.host ?? raw;
         emit({ type: "tracker-blocked", host });
-        throw new DOMException("Blocked by CINEMA+ Privacy Shield", "AbortError");
+        throw new DOMException("Blocked by Animax Privacy Shield", "AbortError");
       }
-      return new (originals as Originals).eventSource(raw, config);
+      return new OriginalES(raw, config);
     } as unknown as typeof EventSource;
-    PatchedEventSource.prototype = originals.eventSource.prototype;
-    Object.defineProperty(PatchedEventSource, "name", { value: "EventSource" });
+    PatchedEventSource.prototype = OriginalES.prototype;
+    Object.defineProperties(PatchedEventSource, {
+      name: { value: "EventSource" },
+      CONNECTING: { value: OriginalES.CONNECTING },
+      OPEN: { value: OriginalES.OPEN },
+      CLOSED: { value: OriginalES.CLOSED },
+    });
     window.EventSource = PatchedEventSource;
   }
 
@@ -286,7 +294,7 @@ export function disablePrivacyShield(): void {
   window.fetch = originals.fetch;
   XMLHttpRequest.prototype.open = originals.xhrOpen;
   XMLHttpRequest.prototype.send = originals.xhrSend;
-  navigator.sendBeacon = originals.beacon;
+  if (originals.beacon) navigator.sendBeacon = originals.beacon;
   window.open = originals.open;
   window.EventSource = originals.eventSource;
 

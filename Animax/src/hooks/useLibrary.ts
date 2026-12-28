@@ -5,7 +5,7 @@
 
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   LIBRARY_CHANGED_EVENT,
   type LibraryMediaType,
@@ -15,8 +15,8 @@ import {
   type WatchlistItem,
   addToWatchlist,
   computeContinueWatching,
+  DEFAULT_PLAYER_SETTINGS,
   getPlayerSettings,
-  getPrivacyShield,
   getProgressFor,
   getRawProgress,
   getRawSettingsSnapshot,
@@ -24,7 +24,6 @@ import {
   getRawWatchlistSnapshot,
   getRecents,
   getWatchlist,
-  progressKey,
   savePlayerSettings,
   saveProgress,
   removeFromWatchlist,
@@ -42,20 +41,24 @@ function subscribe(onStoreChange: () => void): () => void {
 }
 
 const EMPTY = "";
+const EMPTY_WATCHLIST: WatchlistItem[] = [];
+const EMPTY_PROGRESS: ProgressEntry[] = [];
 
 export function useWatchlist(): WatchlistItem[] {
   const raw = useSyncExternalStore(subscribe, getRawWatchlistSnapshot, () => EMPTY);
-  void raw; // resubscribe trigger
-  return getWatchlist();
+  return useMemo(() => (raw ? getWatchlist() : EMPTY_WATCHLIST), [raw]);
 }
 
 export function useIsInWatchlist(item: { id: number; mediaType: LibraryMediaType }): boolean {
-  useSyncExternalStore(subscribe, getRawWatchlistSnapshot, () => EMPTY);
-  return getWatchlist().some((w) => watchlistKey(w) === watchlistKey(item));
+  const list = useWatchlist();
+  const key = watchlistKey(item);
+  return useMemo(() => list.some((w) => watchlistKey(w) === key), [list, key]);
 }
 
+const NULL_WATCHLIST_REF: { id: number; mediaType: LibraryMediaType } = { id: -1, mediaType: "tv" };
+
 export function useWatchlistToggle(item: WatchlistItem | null) {
-  const present = useIsInWatchlist(item ?? { id: -1, mediaType: "tv" });
+  const present = useIsInWatchlist(item ?? NULL_WATCHLIST_REF);
   const toggle = useCallback(() => {
     if (!item) return;
     if (present) removeFromWatchlist(item);
@@ -65,30 +68,40 @@ export function useWatchlistToggle(item: WatchlistItem | null) {
 }
 
 export function useContinueWatching(): ProgressEntry[] {
-  useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
-  return computeContinueWatching();
+  const raw = useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
+  return useMemo(() => (raw ? computeContinueWatching() : EMPTY_PROGRESS), [raw]);
 }
 
 export function useRecentlyWatched(): ProgressEntry[] {
-  useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
-  return getRecents();
+  const raw = useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
+  return useMemo(() => (raw ? getRecents() : EMPTY_PROGRESS), [raw]);
 }
 
 export function useProgressFor(ref: ProgressRef | null): ProgressEntry | null {
-  useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
-  return ref ? getProgressFor(ref) : null;
+  const raw = useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
+  const id = ref?.id;
+  const mediaType = ref?.mediaType;
+  const season = ref?.season;
+  const episode = ref?.episode;
+  return useMemo(
+    () => (raw && id != null && mediaType ? getProgressFor({ id, mediaType, season, episode }) : null),
+    [raw, id, mediaType, season, episode],
+  );
 }
 
 /** Most recently watched episode of a show (any season). */
 export function useLatestForSeries(mediaType: LibraryMediaType, id: number): ProgressEntry | null {
-  useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
-  const entries = getRecents(200).filter((e) => e.id === id && e.mediaType === mediaType);
-  return entries[0] ?? null;
+  const raw = useSyncExternalStore(subscribe, getRawProgress, () => EMPTY);
+  return useMemo(() => {
+    if (!raw) return null;
+    const entries = getRecents(200).filter((e) => e.id === id && e.mediaType === mediaType);
+    return entries[0] ?? null;
+  }, [raw, mediaType, id]);
 }
 
 export function usePlayerSettings(): [PlayerSettings, (patch: Partial<PlayerSettings>) => void] {
-  useSyncExternalStore(subscribe, getRawSettingsSnapshot, () => EMPTY);
-  const settings = getPlayerSettings();
+  const raw = useSyncExternalStore(subscribe, getRawSettingsSnapshot, () => EMPTY);
+  const settings = useMemo(() => (raw ? getPlayerSettings() : DEFAULT_PLAYER_SETTINGS), [raw]);
   const update = useCallback((patch: Partial<PlayerSettings>) => {
     savePlayerSettings({ ...getPlayerSettings(), ...patch });
   }, []);
@@ -96,9 +109,10 @@ export function usePlayerSettings(): [PlayerSettings, (patch: Partial<PlayerSett
 }
 
 export function usePrivacyShield(): [boolean, (on: boolean) => void] {
-  useSyncExternalStore(subscribe, getRawPrivacySnapshot, () => EMPTY);
+  const raw = useSyncExternalStore(subscribe, getRawPrivacySnapshot, () => EMPTY);
+  const enabled = raw !== "off";
   const set = useCallback((on: boolean) => setPrivacyShield(on), []);
-  return [getPrivacyShield(), set];
+  return [enabled, set];
 }
 
 export { saveProgress };

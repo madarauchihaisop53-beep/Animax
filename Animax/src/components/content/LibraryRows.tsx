@@ -4,8 +4,10 @@ import { Reveal } from "@/components/anim";
 
 /** Compact home-page rows for the local library. */
 
+import Image from "next/image";
 import Link from "next/link";
 import { useContinueWatching, useWatchlist } from "@/hooks/useLibrary";
+import { imageUrl } from "@/lib/images";
 import { PosterCard } from "./PosterCard";
 import { watchHref } from "./ProgressViews";
 
@@ -34,33 +36,33 @@ export function ContinueWatchingRow() {
         </Link>
       </div>
       <Reveal as="div" className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
-        {entries.map((e) => (
-          <Link
-            key={`${e.mediaType}:${e.id}:${e.season ?? 0}:${e.episode ?? 0}`}
-            href={watchHref(e)}
-            data-tv-focus
-            className="w-[240px] shrink-0 sm:w-[280px]"
-          >
-            <div className="glass overflow-hidden rounded-2xl">
-              <div className="relative aspect-video bg-black/40">
-                {e.backdropPath || e.posterPath ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={
-                      e.backdropPath
-                        ? `https://image.tmdb.org/t/p/w780${e.backdropPath}`
-                        : `https://image.tmdb.org/t/p/w342${e.posterPath}`
-                    }
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-3xl">🎞️</div>
-                )}
-                <div className="absolute inset-x-0 bottom-0 h-1.5 bg-white/20">
-                  <div className="progress-bar h-full" style={{ width: `${Math.min(100, e.percent)}%` }} />
+        {entries.map((e) => {
+          const art = imageUrl(e.backdropPath, "w780") ?? imageUrl(e.posterPath, "w342");
+          return (
+            <Link
+              key={`${e.mediaType}:${e.id}:${e.season ?? 0}:${e.episode ?? 0}`}
+              href={watchHref(e)}
+              data-tv-focus
+              className="w-[240px] shrink-0 sm:w-[280px]"
+            >
+              <div className="glass overflow-hidden rounded-2xl">
+                <div className="relative aspect-video bg-black/40">
+                  {art ? (
+                    <Image
+                      src={art}
+                      alt=""
+                      fill
+                      sizes="280px"
+                      loading="lazy"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-3xl">🎞️</div>
+                  )}
+                  <div className="absolute inset-x-0 bottom-0 h-1.5 bg-white/20">
+                    <div className="progress-bar h-full" style={{ width: `${Math.min(100, e.percent)}%` }} />
+                  </div>
                 </div>
-              </div>
               <div className="p-3">
                 <p className="truncate text-sm font-semibold text-white">{e.title}</p>
                 <p className="truncate text-xs text-muted">
@@ -69,7 +71,8 @@ export function ContinueWatchingRow() {
               </div>
             </div>
           </Link>
-        ))}
+          );
+        })}
       </Reveal>
     </section>
   );

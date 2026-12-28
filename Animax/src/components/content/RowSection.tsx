@@ -14,7 +14,7 @@ export function RowSection({
   cardHref?: (item: PosterCardItem) => string;
 }) {
   return (
-    <div className="py-3">
+    <div className="row-deferred py-3">
       <MediaRow title={title} items={items} seeAllHref={seeAllHref} cardHref={cardHref} />
     </div>
   );

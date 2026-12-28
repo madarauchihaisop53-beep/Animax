@@ -37,9 +37,16 @@ export type MegaPlayEvent =
  * Parse one `message` event from the MegaPlay iframe. Returns null for
  * anything unrecognized. Always verify `event.origin` before calling.
  */
+function finiteNonNegative(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
 export function parseMegaPlayMessage(raw: unknown, origin: string): MegaPlayEvent | null {
   try {
-    const host = new URL(origin).hostname;
+    const parsed = new URL(origin);
+    if (parsed.protocol !== "https:") return null;
+    const host = parsed.hostname;
     if (host !== MEGAPLAY_HOST && host !== `www.${MEGAPLAY_HOST}`) return null;
   } catch {
     return null;
@@ -60,8 +67,8 @@ export function parseMegaPlayMessage(raw: unknown, origin: string): MegaPlayEven
   if (d.type === "watching-log") {
     return {
       kind: "watching-log",
-      currentTime: Number(d.currentTime) || 0,
-      duration: Number(d.duration) || 0,
+      currentTime: finiteNonNegative(d.currentTime),
+      duration: finiteNonNegative(d.duration),
     };
   }
 
@@ -69,9 +76,9 @@ export function parseMegaPlayMessage(raw: unknown, origin: string): MegaPlayEven
     case "time":
       return {
         kind: "time",
-        time: Number(d.time) || 0,
-        duration: Number(d.duration) || 0,
-        percent: Number(d.percent) || 0,
+        time: finiteNonNegative(d.time),
+        duration: finiteNonNegative(d.duration),
+        percent: Math.min(100, finiteNonNegative(d.percent)),
       };
     case "complete":
       return { kind: "complete" };
